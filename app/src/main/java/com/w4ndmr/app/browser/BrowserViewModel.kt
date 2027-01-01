@@ -32,6 +32,9 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.w4ndmr.app.AppContainer
+import com.w4ndmr.app.browser.adblock.RequestInfo
+import com.w4ndmr.app.browser.adblock.ResourceType
+import com.w4ndmr.app.browser.adblock.ResourceTypeGuesser
 import com.w4ndmr.app.data.db.SiteSetting
 import com.w4ndmr.app.data.net.DEFAULT_USER_AGENT
 import com.w4ndmr.app.data.net.DESKTOP_USER_AGENT
@@ -138,6 +141,7 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
                 ruleIndex = rules.associateBy { it.host }
             }
         }
+        viewModelScope.launch { runCatching { container.adBlocker.ensureLoaded() } }
         viewModelScope.launch {
             val current = settings.first()
             if (tabs.isEmpty()) newTab(url = current.homepage, incognito = current.incognitoDefault)
@@ -272,7 +276,13 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             val url = request.url.toString()
-            if (isAdBlocked(tab, url)) return blockedResponse()
+            val host = request.url.host.orEmpty()
+            val accept = request.requestHeaders?.entries
+                ?.firstOrNull { it.key.equals("Accept", ignoreCase = true) }?.value
+            val resourceType = ResourceTypeGuesser.guess(url, request.isForMainFrame, accept)
+            if (isAdBlocked(tab, RequestInfo(url, host, pageHostOf(tab, host), resourceType))) {
+                return blockedResponse()
+            }
             if (captureMedia) {
                 StreamType.detect(url)?.let { detectStream(tab, url, it) }
             }
@@ -298,7 +308,10 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
             if (!tab.incognito && WebUrlPolicy.isHttpUrl(url)) {
                 recordHistory(url, view.title ?: url)
             }
-            if (WebUrlPolicy.isHttpUrl(url)) injectMediaProbe(view)
+            if (WebUrlPolicy.isHttpUrl(url)) {
+                injectMediaProbe(view)
+                injectCosmeticFilters(tab, view, url)
+            }
         }
 
         override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
@@ -763,12 +776,42 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
         applyUserAgent(tab, effective)
     }
 
-    private fun isAdBlocked(tab: BrowserTab, url: String): Boolean {
+    private fun isAdBlocked(tab: BrowserTab, request: RequestInfo): Boolean {
         if (!adBlockEnabled) return false
-        val page = tab.url.value.takeIf { it.isNotBlank() } ?: url
+        val page = tab.url.value.takeIf { it.isNotBlank() } ?: request.url
         if (!effectiveFor(page).adBlock) return false
-        return container.adBlocker.shouldBlock(url)
+        return container.adBlocker.shouldBlock(request)
     }
+
+    private fun pageHostOf(tab: BrowserTab, fallback: String): String {
+        val current = tab.url.value
+        if (current.isBlank()) return fallback
+        return Uri.parse(current).host ?: fallback
+    }
+
+    /** Applies element hiding and scriptlets for the page that just finished loading. */
+    private fun injectCosmeticFilters(tab: BrowserTab, view: WebView, url: String) {
+        if (!adBlockEnabled || !effectiveFor(url).adBlock) return
+        val host = SiteSettingsPolicy.hostOf(url) ?: return
+        val pageRequest = RequestInfo(url, host, host, ResourceType.DOCUMENT)
+        if (container.adBlocker.cosmeticDisabled(pageRequest)) return
+        container.adBlocker.cosmeticCss(host)?.let { css ->
+            view.evaluateJavascript(cosmeticScript(css), null)
+        }
+        container.adBlocker.scriptletScript(host)?.let { js ->
+            view.evaluateJavascript(js, null)
+        }
+    }
+
+    private fun cosmeticScript(css: String): String = """
+        (function(){try{
+          var id='w4ndmr-cosmetic';
+          var node=document.getElementById(id);
+          if(!node){node=document.createElement('style');node.id=id;
+            (document.head||document.documentElement).appendChild(node);}
+          node.textContent=${JSONObject.quote(css)};
+        }catch(e){}})();
+    """.trimIndent()
 
     fun openSiteSettings() {
         val url = activeTab?.url?.value.orEmpty()

@@ -91,3 +91,21 @@ data class SiteSetting(
     val hasOverride: Boolean
         get() = javaScript != null || images != null || desktopMode != null || adBlock != null
 }
+
+/** A subscribed ad filter list. [text] holds the raw list so blocking works offline. */
+@Entity(tableName = "filter_sources", indices = [Index(value = ["url"], unique = true)])
+data class FilterSource(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val url: String,
+    val enabled: Boolean = true,
+    /** Bundled with the app; cannot be deleted, only disabled. */
+    val builtin: Boolean = false,
+    val text: String? = null,
+    @ColumnInfo(defaultValue = "0")
+    val ruleCount: Int = 0,
+    val updatedAt: Long = 0,
+    val etag: String? = null,
+    val lastModified: String? = null,
+    val error: String? = null
+)

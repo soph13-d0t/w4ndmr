@@ -1,38 +1,53 @@
 package com.w4ndmr.app.browser
 
-import android.content.Context
-import android.net.Uri
+import com.w4ndmr.app.browser.adblock.AdBlockEngine
+import com.w4ndmr.app.browser.adblock.FilterListRepository
+import com.w4ndmr.app.browser.adblock.RequestInfo
+import com.w4ndmr.app.browser.adblock.Scriptlets
+import java.util.concurrent.atomic.AtomicBoolean
 
-class AdBlocker(context: Context) {
-
-    private val blockedHosts = HashSet<String>()
+/**
+ * Blocking facade used by the browser. The compiled [AdBlockEngine] is swapped as a whole
+ * whenever the filter lists change, so reads never see a half-built rule set.
+ */
+class AdBlocker(private val repository: FilterListRepository) {
 
     @Volatile
     var enabled: Boolean = true
 
-    init {
+    @Volatile
+    private var engine: AdBlockEngine = AdBlockEngine.empty()
+
+    private val loaded = AtomicBoolean(false)
+
+    val ruleCount: Int
+        get() = engine.stats.networkRules + engine.stats.cosmeticRules
+
+    val stats: AdBlockEngine.Stats get() = engine.stats
+
+    /** Seeds the default sources and compiles them once per process. */
+    suspend fun ensureLoaded() {
+        if (!loaded.compareAndSet(false, true)) return
         runCatching {
-            context.assets.open("adblock_hosts.txt").bufferedReader().useLines { lines ->
-                lines.map { it.trim() }
-                    .filter { it.isNotEmpty() && !it.startsWith("#") && !it.startsWith("!") }
-                    .forEach { line ->
-                        val host = line
-                            .removePrefix("||")
-                            .substringBefore('^')
-                            .substringBefore('/')
-                            .trim()
-                            .lowercase()
-                        if (host.isNotEmpty()) blockedHosts.add(host)
-                    }
-            }
+            repository.ensureSeeded()
+            reload()
         }
     }
 
-    val size: Int get() = blockedHosts.size
-
-    fun shouldBlock(url: String): Boolean {
-        if (!enabled || blockedHosts.isEmpty()) return false
-        val host = runCatching { Uri.parse(url).host?.lowercase() }.getOrNull() ?: return false
-        return blockedHosts.any { blocked -> host == blocked || host.endsWith(".$blocked") }
+    suspend fun reload() {
+        engine = AdBlockEngine.compile(repository.loadFilters())
     }
+
+    fun shouldBlock(request: RequestInfo): Boolean = enabled && engine.matches(request)
+
+    /** Element hiding CSS for a page, or null when nothing applies. */
+    fun cosmeticCss(host: String): String? = if (enabled) engine.cosmeticCss(host) else null
+
+    /** Scriptlet JavaScript for a page, or null when nothing applies. */
+    fun scriptletScript(host: String): String? =
+        if (enabled) Scriptlets.build(engine.scriptlets(host)) else null
+
+    /** True when a filter opts this page out of cosmetic filtering (`$elemhide`). */
+    fun cosmeticDisabled(request: RequestInfo): Boolean =
+        enabled && engine.cosmeticDisabled(request)
 }

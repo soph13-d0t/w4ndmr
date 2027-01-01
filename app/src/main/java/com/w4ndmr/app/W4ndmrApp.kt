@@ -1,6 +1,7 @@
 package com.w4ndmr.app
 
 import android.app.Application
+import com.w4ndmr.app.browser.adblock.FilterUpdateWorker
 import com.w4ndmr.app.downloader.DownloadScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,5 +18,6 @@ class W4ndmrApp : Application() {
         super.onCreate()
         container = AppContainer(this)
         DownloadScheduler.scheduleRecovery(this)
+        FilterUpdateWorker.schedule(this)
     }
 }

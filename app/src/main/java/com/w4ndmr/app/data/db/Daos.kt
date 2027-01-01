@@ -175,3 +175,27 @@ interface SiteSettingDao {
     @Query("DELETE FROM site_settings")
     suspend fun clear()
 }
+
+@Dao
+interface FilterSourceDao {
+    @Query("SELECT * FROM filter_sources ORDER BY builtin DESC, title")
+    fun observeAll(): Flow<List<FilterSource>>
+
+    @Query("SELECT * FROM filter_sources ORDER BY builtin DESC, title")
+    suspend fun all(): List<FilterSource>
+
+    @Query("SELECT * FROM filter_sources WHERE id = :id")
+    suspend fun get(id: Long): FilterSource?
+
+    @Query("SELECT COUNT(*) FROM filter_sources")
+    suspend fun count(): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(source: FilterSource): Long
+
+    @Update
+    suspend fun update(source: FilterSource)
+
+    @Query("DELETE FROM filter_sources WHERE id = :id AND builtin = 0")
+    suspend fun deleteById(id: Long)
+}

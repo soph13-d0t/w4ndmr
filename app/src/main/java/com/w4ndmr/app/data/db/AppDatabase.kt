@@ -8,8 +8,11 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [DownloadTask::class, DownloadSegment::class, Bookmark::class, HistoryEntry::class, SiteSetting::class],
-    version = 5,
+    entities = [
+        DownloadTask::class, DownloadSegment::class, Bookmark::class, HistoryEntry::class,
+        SiteSetting::class, FilterSource::class
+    ],
+    version = 6,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -18,6 +21,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun bookmarkDao(): BookmarkDao
     abstract fun historyDao(): HistoryDao
     abstract fun siteSettingDao(): SiteSettingDao
+    abstract fun filterSourceDao(): FilterSourceDao
 
     companion object {
         @Volatile
@@ -61,9 +65,29 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `filter_sources` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`title` TEXT NOT NULL, " +
+                        "`url` TEXT NOT NULL, " +
+                        "`enabled` INTEGER NOT NULL, " +
+                        "`builtin` INTEGER NOT NULL, " +
+                        "`text` TEXT, " +
+                        "`ruleCount` INTEGER NOT NULL DEFAULT 0, " +
+                        "`updatedAt` INTEGER NOT NULL, " +
+                        "`etag` TEXT, " +
+                        "`lastModified` TEXT, " +
+                        "`error` TEXT)"
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_filter_sources_url` ON `filter_sources` (`url`)")
+            }
+        }
+
         fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "w4ndmr.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
                 .also { instance = it }
         }

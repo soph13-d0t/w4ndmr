@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
@@ -70,9 +71,10 @@ import com.w4ndmr.app.ui.components.SettingSwitch
 @Composable
 fun SettingsScreen(
     vm: SettingsViewModel,
-    adBlockHosts: Int,
+    adBlockRules: Int,
     onOpenDrawer: () -> Unit,
-    onOpenSiteSettings: () -> Unit = {}
+    onOpenSiteSettings: () -> Unit = {},
+    onOpenFilterSources: () -> Unit = {}
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     var showHomepage by remember { mutableStateOf(false) }
@@ -166,10 +168,16 @@ fun SettingsScreen(
                 )
                 SettingSwitch(
                     title = "Ad and tracker blocking",
-                    subtitle = "$adBlockHosts bundled filter rules",
+                    subtitle = "$adBlockRules filter rules from subscribed lists",
                     checked = settings.adBlock,
                     onCheckedChange = vm::setAdBlock,
                     icon = Icons.Default.Block
+                )
+                SettingRow(
+                    title = "Filter lists",
+                    value = "Manage",
+                    icon = Icons.Default.FilterList,
+                    onClick = onOpenFilterSources
                 )
                 SettingSwitch(
                     title = "Capture audio/video",
