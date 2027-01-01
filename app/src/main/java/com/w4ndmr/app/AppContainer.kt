@@ -1,0 +1,32 @@
+package com.w4ndmr.app
+
+import android.content.Context
+import com.w4ndmr.app.browser.AdBlocker
+import com.w4ndmr.app.data.db.AppDatabase
+import com.w4ndmr.app.data.net.Http
+import com.w4ndmr.app.data.prefs.SettingsRepository
+import com.w4ndmr.app.data.security.SecretStore
+import com.w4ndmr.app.data.repo.FileRepository
+import com.w4ndmr.app.data.repo.LibraryRepository
+import com.w4ndmr.app.downloader.DownloadEngine
+import com.w4ndmr.app.stubs.StubFeatures
+
+class AppContainer(context: Context) {
+    private val appContext = context.applicationContext
+
+    val database: AppDatabase = AppDatabase.get(appContext)
+    val settings = SettingsRepository(appContext)
+    val secrets = SecretStore()
+    val library = LibraryRepository(database.bookmarkDao(), database.historyDao())
+    val files = FileRepository(appContext)
+    val adBlocker = AdBlocker(appContext)
+    val downloadEngine = DownloadEngine(
+        context = appContext,
+        downloadDao = database.downloadDao(),
+        segmentDao = database.segmentDao(),
+        settingsRepository = settings,
+        client = Http.client,
+        secrets = secrets
+    )
+    val stubs = StubFeatures()
+}

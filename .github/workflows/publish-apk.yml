@@ -1,0 +1,193 @@
+name: Build and publish APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: APK versionName (for example 0.0.8)
+        required: true
+        default: 0.0.8
+        type: string
+      version_code:
+        description: APK versionCode (must increase for installable updates)
+        required: true
+        default: "8"
+        type: string
+      tag:
+        description: Release tag. Leave empty to build without publishing a release.
+        required: false
+        default: v0.0.8
+        type: string
+      prerelease:
+        description: Mark the GitHub release as a pre-release
+        required: true
+        default: true
+        type: boolean
+      draft:
+        description: Create the GitHub release as a draft
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    name: Build debug APK and publish release
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install Android SDK packages
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [[ -z "$SDKMANAGER" ]]; then
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-34" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Validate inputs
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$VERSION_NAME" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            echo "version_name may only contain letters, digits, dots, underscores, and dashes." >&2
+            exit 1
+          fi
+          if [[ ! "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]]; then
+            echo "version_code must be a positive integer." >&2
+            exit 1
+          fi
+          if [[ -n "$TAG" && ! "$TAG" =~ ^v?[A-Za-z0-9._-]+$ ]]; then
+            echo "tag must be a valid tag name, optionally prefixed with v." >&2
+            exit 1
+          fi
+
+      - name: Run unit tests
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: ./gradlew testDebugUnitTest lintDebug --no-daemon -PversionName="$VERSION_NAME" -PversionCode="$VERSION_CODE"
+
+      - name: Build debug APK
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: ./gradlew assembleDebug --no-daemon -PversionName="$VERSION_NAME" -PversionCode="$VERSION_CODE"
+
+      - name: Prepare release files
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          APK_SOURCE="app/build/outputs/apk/debug/app-debug.apk"
+          ASSET_NAME="w4ndmr-${VERSION_NAME}-arm64-v8a-debug.apk"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          AAPT="$BUILD_TOOLS/aapt"
+          mkdir -p dist
+
+          ACTUAL_NAME="$("$AAPT" dump badging "$APK_SOURCE" | sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p")"
+          ACTUAL_CODE="$("$AAPT" dump badging "$APK_SOURCE" | sed -n "s/^package:.*versionCode='\([^']*\)'.*/\1/p")"
+          if [[ "$ACTUAL_NAME" != "$VERSION_NAME" || "$ACTUAL_CODE" != "$VERSION_CODE" ]]; then
+            echo "APK version ${ACTUAL_NAME} (${ACTUAL_CODE}) does not match requested ${VERSION_NAME} (${VERSION_CODE})." >&2
+            exit 1
+          fi
+          "$APKSIGNER" verify --print-certs "$APK_SOURCE" > dist/signature.txt
+          CERT_SHA256="$(awk -F': ' '/certificate SHA-256 digest/ {print $2; exit}' dist/signature.txt)"
+          if [[ -z "$CERT_SHA256" ]]; then
+            echo "Could not read the debug signing certificate fingerprint." >&2
+            exit 1
+          fi
+          "$BUILD_TOOLS/zipalign" -c 4 "$APK_SOURCE" >/dev/null
+
+          cp "$APK_SOURCE" "dist/$ASSET_NAME"
+          (cd dist && sha256sum "$ASSET_NAME" > "$ASSET_NAME.sha256")
+          SHA256="$(cut -d' ' -f1 "dist/$ASSET_NAME.sha256")"
+          cat > dist/release-notes.md <<EOF
+          This release was prepared by an AI agent (OpenHands) on behalf of holly-h4rt.
+
+          ## w4ndmr ${VERSION_NAME} (arm64-v8a debug)
+
+          Debug APK built from commit ${GITHUB_SHA}.
+
+          ### Install
+
+          Download the APK and sideload it on an arm64 Android device:
+
+          adb install -r ${ASSET_NAME}
+
+          - Package: com.w4ndmr.app
+          - Version: ${VERSION_NAME} (versionCode ${VERSION_CODE})
+          - minSdk: 26
+          - targetSdk: 34
+          - ABI: arm64-v8a only
+          - SHA-256: ${SHA256}
+          - Debug certificate SHA-256: ${CERT_SHA256}
+
+          ### Notes
+
+          - This is a debug build, not a Play Store release.
+          - DRM-protected DASH and SAMPLE-AES HLS are playback-only; downloads are rejected.
+          - Selected video/audio tracks are muxed into one MP4 when Android can read both tracks.
+          EOF
+          echo "ASSET_NAME=$ASSET_NAME" >> "$GITHUB_ENV"
+          echo "SHA256=$SHA256" >> "$GITHUB_ENV"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: w4ndmr-${{ inputs.version_name }}-arm64-v8a-debug
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish GitHub release
+        if: inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+          PRERELEASE: ${{ inputs.prerelease }}
+          DRAFT: ${{ inputs.draft }}
+        run: |
+          set -euo pipefail
+          args=(
+            --repo "$GITHUB_REPOSITORY"
+            --target "$GITHUB_SHA"
+            --title "w4ndmr ${VERSION_NAME} (arm64-v8a debug)"
+            --notes-file dist/release-notes.md
+          )
+          if [[ "$PRERELEASE" == "true" ]]; then
+            args+=(--prerelease)
+          fi
+          if [[ "$DRAFT" == "true" ]]; then
+            args+=(--draft)
+          fi
+          gh release create "$TAG" "dist/${ASSET_NAME}" "dist/${ASSET_NAME}.sha256" "${args[@]}"
