@@ -51,5 +51,12 @@
 
 - `python3 scripts/check_osv.py` scans `gradle/verification-metadata.xml`
   against OSV; CI runs it in `.github/workflows/security.yml`.
+- Dependency verification is strict (`verify-metadata`), so the metadata file
+  must cover every configuration CI resolves. After a dependency or Kotlin
+  plugin bump regenerate it from a cold cache, otherwise artifacts already in
+  the local cache are skipped and CI fails with `Dependency verification
+  failed`: `GRADLE_USER_HOME=$(mktemp -d) ./gradlew
+  --write-verification-metadata sha256 testDebugUnitTest lintDebug
+  assembleDebug assembleRelease --rerun-tasks`.
 - Release workflows verify APK `versionName`/`versionCode`, signing
   certificates, checksums, and zip alignment before upload.
