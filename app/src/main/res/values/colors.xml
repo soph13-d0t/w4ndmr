@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#000000</color>
-    <color name="splash_background">#5D35B0</color>
-    <color name="status_bar">#45208C</color>
+    <color name="splash_background">#00796B</color>
+    <color name="status_bar">#00564E</color>
     <color name="nav_bar">#FFFFFF</color>
 </resources>

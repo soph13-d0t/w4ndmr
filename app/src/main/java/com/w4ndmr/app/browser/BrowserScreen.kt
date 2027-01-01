@@ -116,7 +116,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toArgb
 import com.w4ndmr.app.ui.components.W4ndmrDivider
-import com.w4ndmr.app.ui.theme.W4ndmrPurpleDark
+import com.w4ndmr.app.ui.theme.W4ndmrTealDark
 import com.w4ndmr.app.ui.theme.W4ndmrYellow
 import com.w4ndmr.app.util.formatBytes
 
@@ -132,7 +132,7 @@ fun BrowserScreen(
     val snackbar = remember { SnackbarHostState() }
     val focusManager = LocalFocusManager.current
     val view = LocalView.current
-    val chromeColor = W4ndmrPurpleDark
+    val chromeColor = W4ndmrTealDark
     var moreMenu by remember { mutableStateOf(false) }
 
     DisposableEffect(view, chromeColor) {

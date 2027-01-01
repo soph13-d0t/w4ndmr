@@ -9,19 +9,19 @@ import androidx.compose.ui.graphics.lerp
 import com.w4ndmr.app.data.prefs.DEFAULT_ACCENT
 import com.w4ndmr.app.data.prefs.ThemeMode
 
-/** Accent choices offered in settings; [DEFAULT_ACCENT] keeps the stock purple chrome. */
+/** Accent choices offered in settings; [DEFAULT_ACCENT] keeps the stock teal chrome. */
 object Accents {
     const val DEFAULT = DEFAULT_ACCENT
 
     val presets: List<Long> = listOf(
-        0xFF5D35B0,
+        0xFF00796B,
         0xFF1565C0,
-        0xFF00897B,
+        0xFF3949AB,
         0xFF2E7D32,
         0xFFEF6C00,
         0xFFC2185B,
-        0xFF6A1B9A,
-        0xFF455A64
+        0xFF455A64,
+        0xFF5F6368
     )
 }
 

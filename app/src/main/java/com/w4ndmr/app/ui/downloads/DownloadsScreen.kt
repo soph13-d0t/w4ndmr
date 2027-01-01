@@ -32,7 +32,7 @@ import com.w4ndmr.app.ui.components.EmptyState
 import com.w4ndmr.app.ui.components.W4ndmrDivider
 import com.w4ndmr.app.ui.theme.W4ndmrAmber
 import com.w4ndmr.app.ui.theme.W4ndmrGreen
-import com.w4ndmr.app.ui.theme.W4ndmrPurple
+import com.w4ndmr.app.ui.theme.W4ndmrTeal
 import com.w4ndmr.app.ui.theme.W4ndmrRed
 import com.w4ndmr.app.ui.theme.W4ndmrYellow
 import com.w4ndmr.app.util.formatBytes
@@ -1092,7 +1092,7 @@ private fun statusColor(task: DownloadTask): Color = when (task.state) {
 
 private fun categoryColor(category: String): Color = when (category) {
     "videos" -> W4ndmrRed
-    "music" -> W4ndmrPurple
+    "music" -> W4ndmrTeal
     "images" -> W4ndmrAmber
     "documents" -> Color(0xFF3D7FC4)
     "apks" -> W4ndmrGreen

@@ -16,7 +16,7 @@ enum class ThemeMode(val label: String) {
     DARK("Dark")
 }
 
-const val DEFAULT_ACCENT = 0xFF5D35B0
+const val DEFAULT_ACCENT = 0xFF00796B
 
 data class AppSettings(
     val searchEngine: SearchEngine = SearchEngine.DUCKDUCKGO,
