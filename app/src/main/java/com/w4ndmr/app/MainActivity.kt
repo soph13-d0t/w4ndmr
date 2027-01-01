@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
             val settings by container.settings.settings
                 .collectAsStateWithLifecycle(initialValue = AppSettings())
             SideEffect { latestSettings = settings }
-            W4ndmrTheme(settings.theme) {
+            W4ndmrTheme(settings.theme, settings.accentColor) {
                 AppRoot(
                     container = container,
                     browserVm = browserVm,

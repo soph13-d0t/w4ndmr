@@ -75,4 +75,8 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
     fun setTheme(value: ThemeMode) = viewModelScope.launch {
         repository.put(SettingsKeys.theme, value.name)
     }
+
+    fun setAccentColor(value: Long) = viewModelScope.launch {
+        repository.put(SettingsKeys.accentColor, value)
+    }
 }

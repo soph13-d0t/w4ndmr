@@ -1,7 +1,10 @@
 package com.w4ndmr.app.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FilterList
@@ -56,11 +61,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.w4ndmr.app.BuildConfig
 import com.w4ndmr.app.data.prefs.SearchEngine
 import com.w4ndmr.app.data.prefs.ThemeMode
+import com.w4ndmr.app.ui.theme.Accents
 import com.w4ndmr.app.ui.components.W4ndmrDivider
 import com.w4ndmr.app.ui.components.W4ndmrTopBar
 import com.w4ndmr.app.ui.components.SectionCard
@@ -218,6 +227,7 @@ fun SettingsScreen(
 
             SectionCard("Appearance") {
                 ThemeRow(current = settings.theme, onSelect = vm::setTheme)
+                AccentRow(current = settings.accentColor, onSelect = vm::setAccentColor)
             }
 
             SectionCard("About") {
@@ -358,6 +368,39 @@ private fun SearchEngineRow(current: SearchEngine, onSelect: (SearchEngine) -> U
                         onSelect(engine)
                         expanded = false
                     }
+                )
+            }
+        }
+    }
+    W4ndmrDivider()
+}
+
+@Composable
+private fun AccentRow(current: Long, onSelect: (Long) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SettingIcon(Icons.Default.ColorLens)
+            Spacer(Modifier.width(12.dp))
+            Text("Accent colour", style = MaterialTheme.typography.bodyLarge)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 46.dp, top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Accents.presets.forEach { color ->
+                val selected = color.toInt() == current.toInt()
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(Color(color))
+                        .border(
+                            width = if (selected) 3.dp else 1.dp,
+                            color = if (selected) MaterialTheme.colorScheme.onSurface
+                            else MaterialTheme.colorScheme.outlineVariant,
+                            shape = CircleShape
+                        )
+                        .clickable { onSelect(color) }
                 )
             }
         }

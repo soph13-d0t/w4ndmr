@@ -16,6 +16,8 @@ enum class ThemeMode(val label: String) {
     DARK("Dark")
 }
 
+const val DEFAULT_ACCENT = 0xFF5D35B0
+
 data class AppSettings(
     val searchEngine: SearchEngine = SearchEngine.DUCKDUCKGO,
     val homepage: String = "https://duckduckgo.com/",
@@ -30,5 +32,6 @@ data class AppSettings(
     val wifiOnly: Boolean = false,
     val downloadSubdir: String = "",
     val notifications: Boolean = true,
-    val theme: ThemeMode = ThemeMode.SYSTEM
+    val theme: ThemeMode = ThemeMode.SYSTEM,
+    val accentColor: Long = DEFAULT_ACCENT
 )

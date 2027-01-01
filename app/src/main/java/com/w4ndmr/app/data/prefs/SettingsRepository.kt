@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -28,6 +29,7 @@ object SettingsKeys {
     val downloadSubdir = stringPreferencesKey("download_subdir")
     val notifications = booleanPreferencesKey("notifications")
     val theme = stringPreferencesKey("theme")
+    val accentColor = longPreferencesKey("accent_color")
 }
 
 class SettingsRepository(private val context: Context) {
@@ -51,7 +53,8 @@ class SettingsRepository(private val context: Context) {
             notifications = prefs[SettingsKeys.notifications] ?: true,
             theme = prefs[SettingsKeys.theme]
                 ?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } }
-                ?: ThemeMode.SYSTEM
+                ?: ThemeMode.SYSTEM,
+            accentColor = prefs[SettingsKeys.accentColor] ?: DEFAULT_ACCENT
         )
     }
 
