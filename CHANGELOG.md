@@ -9,6 +9,9 @@
   notification channel, DataStore/Room names, download folder, and release
   artifacts. The new application ID installs alongside the previous build, so
   existing app data is not migrated.
+- Replace the launcher icon with a black adaptive icon carrying the cyan
+  download glyph, and add a monochrome layer so themed icons work. The splash
+  screen reuses the same foreground over the purple splash background.
 
 ### Browser
 
