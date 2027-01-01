@@ -220,3 +220,24 @@ interface ScheduledDownloadDao {
     @Query("DELETE FROM scheduled_downloads WHERE id = :id")
     suspend fun deleteById(id: Long)
 }
+
+@Dao
+interface UserScriptDao {
+    @Query("SELECT * FROM user_scripts ORDER BY name")
+    fun observeAll(): Flow<List<UserScript>>
+
+    @Query("SELECT * FROM user_scripts ORDER BY name")
+    suspend fun all(): List<UserScript>
+
+    @Query("SELECT * FROM user_scripts WHERE id = :id")
+    suspend fun get(id: Long): UserScript?
+
+    @Insert
+    suspend fun insert(script: UserScript): Long
+
+    @Update
+    suspend fun update(script: UserScript)
+
+    @Query("DELETE FROM user_scripts WHERE id = :id")
+    suspend fun deleteById(id: Long)
+}

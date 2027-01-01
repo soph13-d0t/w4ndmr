@@ -123,3 +123,19 @@ data class ScheduledDownload(
     val repeatDaily: Boolean = false,
     val createdAt: Long = System.currentTimeMillis()
 )
+
+/** A user script stored on the device; [matches] is a JSON array of @match patterns. */
+@Entity(tableName = "user_scripts")
+data class UserScript(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val namespace: String = "",
+    val version: String = "",
+    val description: String = "",
+    val matches: String = "[]",
+    val excludeMatches: String = "[]",
+    val runAt: String = "document-end",
+    val code: String,
+    val enabled: Boolean = true,
+    val createdAt: Long = System.currentTimeMillis()
+)

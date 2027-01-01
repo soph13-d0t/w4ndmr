@@ -35,6 +35,8 @@ import com.w4ndmr.app.AppContainer
 import com.w4ndmr.app.browser.adblock.RequestInfo
 import com.w4ndmr.app.browser.adblock.ResourceType
 import com.w4ndmr.app.browser.adblock.ResourceTypeGuesser
+import com.w4ndmr.app.browser.userscripts.UserScriptRepository
+import com.w4ndmr.app.data.db.UserScript
 import com.w4ndmr.app.data.db.SiteSetting
 import com.w4ndmr.app.data.net.DEFAULT_USER_AGENT
 import com.w4ndmr.app.data.net.DESKTOP_USER_AGENT
@@ -108,6 +110,7 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
         private set
     var siteSettingsDialog by mutableStateOf<SiteSettingsState?>(null)
     private var ruleIndex: Map<String, SiteSetting> = emptyMap()
+    private var userScripts: List<UserScript> = emptyList()
     var readerArticle by mutableStateOf<ReadingModeExtractor.Article?>(null)
     var readerFontPercent by mutableStateOf(READER_FONT_DEFAULT)
         private set
@@ -142,6 +145,9 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
             }
         }
         viewModelScope.launch { runCatching { container.adBlocker.ensureLoaded() } }
+        viewModelScope.launch {
+            container.userScripts.observe().collect { scripts -> userScripts = scripts }
+        }
         viewModelScope.launch {
             val current = settings.first()
             if (tabs.isEmpty()) newTab(url = current.homepage, incognito = current.incognitoDefault)
@@ -297,7 +303,10 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
             tab.progress.value = 0
             tab.url.value = url
             applySiteSettings(tab, url)
-            if (WebUrlPolicy.isHttpUrl(url)) omniboxText = url
+            if (WebUrlPolicy.isHttpUrl(url)) {
+                omniboxText = url
+                injectUserScripts(tab, view, url, "document-start")
+            }
         }
 
         override fun onPageFinished(view: WebView, url: String) {
@@ -311,6 +320,7 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
             if (WebUrlPolicy.isHttpUrl(url)) {
                 injectMediaProbe(view)
                 injectCosmeticFilters(tab, view, url)
+                injectUserScripts(tab, view, url, "document-end")
             }
         }
 
@@ -788,6 +798,19 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
         if (current.isBlank()) return fallback
         return Uri.parse(current).host ?: fallback
     }
+
+    /** Runs user scripts that asked for [runAt] on this page. */
+    private fun injectUserScripts(tab: BrowserTab, view: WebView, url: String, runAt: String) {
+        if (!WebUrlPolicy.isHttpUrl(url)) return
+        val matching = UserScriptRepository.scriptsFor(userScripts, url)
+            .filter { it.runAt == runAt }
+        matching.forEach { script ->
+            view.evaluateJavascript(userScriptWrapper(script.code), null)
+        }
+    }
+
+    private fun userScriptWrapper(code: String): String =
+        "(function(){try{\n$code\n}catch(e){console.error('w4ndmr userscript',e);}})();"
 
     /** Applies element hiding and scriptlets for the page that just finished loading. */
     private fun injectCosmeticFilters(tab: BrowserTab, view: WebView, url: String) {

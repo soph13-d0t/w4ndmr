@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.DesktopWindows
@@ -85,7 +86,8 @@ fun SettingsScreen(
     onOpenDrawer: () -> Unit,
     onOpenSiteSettings: () -> Unit = {},
     onOpenFilterSources: () -> Unit = {},
-    onOpenBackup: () -> Unit = {}
+    onOpenBackup: () -> Unit = {},
+    onOpenUserScripts: () -> Unit = {}
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     var showHomepage by remember { mutableStateOf(false) }
@@ -195,6 +197,12 @@ fun SettingsScreen(
                     value = "Encrypted",
                     icon = Icons.Default.Backup,
                     onClick = onOpenBackup
+                )
+                SettingRow(
+                    title = "User scripts",
+                    value = "Manage",
+                    icon = Icons.Default.Code,
+                    onClick = onOpenUserScripts
                 )
                 SettingSwitch(
                     title = "Capture audio/video",

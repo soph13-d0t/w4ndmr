@@ -56,6 +56,7 @@ import com.w4ndmr.app.files.FilesViewModel
 import com.w4ndmr.app.settings.BackupScreen
 import com.w4ndmr.app.settings.FilterSourcesScreen
 import com.w4ndmr.app.settings.SettingsScreen
+import com.w4ndmr.app.settings.UserScriptsScreen
 import com.w4ndmr.app.settings.SiteSettingsScreen
 import com.w4ndmr.app.settings.SettingsViewModel
 import com.w4ndmr.app.ui.downloads.DownloadsScreen
@@ -72,6 +73,7 @@ object Routes {
     const val SITE_SETTINGS = "site_settings"
     const val FILTER_SOURCES = "filter_sources"
     const val BACKUP = "backup"
+    const val USER_SCRIPTS = "user_scripts"
 }
 
 @Composable
@@ -143,7 +145,14 @@ fun AppRoot(
                     onOpenDrawer = ::openDrawer,
                     onOpenSiteSettings = { nav.navigate(Routes.SITE_SETTINGS) },
                     onOpenFilterSources = { nav.navigate(Routes.FILTER_SOURCES) },
-                    onOpenBackup = { nav.navigate(Routes.BACKUP) }
+                    onOpenBackup = { nav.navigate(Routes.BACKUP) },
+                    onOpenUserScripts = { nav.navigate(Routes.USER_SCRIPTS) }
+                )
+            }
+            composable(Routes.USER_SCRIPTS) {
+                UserScriptsScreen(
+                    container = container,
+                    onBack = { nav.popBackStack() }
                 )
             }
             composable(Routes.BACKUP) {
