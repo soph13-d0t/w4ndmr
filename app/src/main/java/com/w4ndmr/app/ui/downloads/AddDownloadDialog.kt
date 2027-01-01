@@ -1,6 +1,9 @@
 package com.w4ndmr.app.ui.downloads
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -8,6 +11,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -17,16 +22,37 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.w4ndmr.app.data.net.HeaderPolicy
+import com.w4ndmr.app.downloader.ScheduleTimes
+
+private val SchedulePresets = listOf("Now", "In 15 min", "In 1 hour", "Tonight 2 AM", "Tomorrow 2 AM")
+
+private fun startAtFor(index: Int, now: Long = System.currentTimeMillis()): Long? = when (index) {
+    1 -> ScheduleTimes.inMinutes(now, 15)
+    2 -> ScheduleTimes.inMinutes(now, 60)
+    3 -> ScheduleTimes.nextDailyAt(2, now)
+    4 -> ScheduleTimes.nextDailyAt(2, now, tomorrow = true)
+    else -> null
+}
 
 @Composable
 fun AddDownloadDialog(
     onDismiss: () -> Unit,
-    onAdd: (url: String, fileName: String?, userAgent: String?, headers: Map<String, String>) -> Unit
+    onAdd: (
+        url: String,
+        fileName: String?,
+        userAgent: String?,
+        headers: Map<String, String>,
+        startAt: Long?,
+        repeatDaily: Boolean
+    ) -> Unit
 ) {
+    var scheduleIndex by remember { mutableStateOf(0) }
+    var repeatDaily by remember { mutableStateOf(false) }
     var url by remember { mutableStateOf("") }
     var fileName by remember { mutableStateOf("") }
     var userAgent by remember { mutableStateOf("") }
@@ -81,6 +107,33 @@ fun AddDownloadDialog(
                         )
                     }
                 )
+                Spacer(Modifier.height(12.dp))
+                Text("Start", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SchedulePresets.forEachIndexed { index, label ->
+                        FilterChip(
+                            selected = scheduleIndex == index,
+                            onClick = {
+                                scheduleIndex = index
+                                if (index == 0) repeatDaily = false
+                            },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+                if (scheduleIndex != 0) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = repeatDaily,
+                            onCheckedChange = { repeatDaily = it }
+                        )
+                        Text("Repeat every day", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
                 if (errors.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     Text(
@@ -107,7 +160,9 @@ fun AddDownloadDialog(
                     trimmedUrl,
                     fileName.trim().takeIf { it.isNotEmpty() },
                     userAgent.trim().takeIf { it.isNotEmpty() },
-                    parsed.headers
+                    parsed.headers,
+                    startAtFor(scheduleIndex),
+                    repeatDaily
                 )
             }) { Text("Add") }
         },

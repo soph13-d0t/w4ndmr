@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.w4ndmr.app.data.db.DownloadState
 import com.w4ndmr.app.data.db.DownloadTask
+import com.w4ndmr.app.data.db.ScheduledDownload
 import com.w4ndmr.app.ui.components.EmptyState
 import com.w4ndmr.app.ui.components.W4ndmrDivider
 import com.w4ndmr.app.ui.theme.W4ndmrAmber
@@ -47,6 +48,7 @@ fun DownloadsScreen(
     onOpenBrowser: () -> Unit
 ) {
     val tasks by vm.tasks.collectAsStateWithLifecycle()
+    val scheduled by vm.scheduled.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var searchOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -118,6 +120,7 @@ fun DownloadsScreen(
                 onSelect = { index -> vm.changeFilter(DownloadFilter.entries[index]) }
             )
             ActiveDownloadsCard(tasks = tasks, vm = vm)
+            ScheduledDownloadsCard(scheduled = scheduled, onCancel = vm::cancelScheduled)
             if (filtered.isEmpty()) {
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     EmptyState(
@@ -235,8 +238,12 @@ fun DownloadsScreen(
     if (addDownloadDialog) {
         AddDownloadDialog(
             onDismiss = { addDownloadDialog = false },
-            onAdd = { url, fileName, userAgent, headers ->
-                vm.enqueue(url, fileName, userAgent, headers)
+            onAdd = { url, fileName, userAgent, headers, startAt, repeatDaily ->
+                if (startAt == null) {
+                    vm.enqueue(url, fileName, userAgent, headers)
+                } else {
+                    vm.schedule(url, fileName, userAgent, headers, startAt, repeatDaily)
+                }
                 addDownloadDialog = false
             }
         )
@@ -1101,4 +1108,65 @@ private fun iconFor(category: String): ImageVector = when (category) {
     "apks" -> Icons.Default.Apps
     "archives" -> Icons.Default.Folder
     else -> Icons.Default.InsertDriveFile
+}
+
+@Composable
+private fun ScheduledDownloadsCard(
+    scheduled: List<ScheduledDownload>,
+    onCancel: (Long) -> Unit
+) {
+    if (scheduled.isEmpty()) return
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Default.Schedule,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "Scheduled (${scheduled.size})",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            scheduled.forEach { item ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            item.fileName ?: item.url.substringAfterLast('/').ifEmpty { item.url },
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            buildString {
+                                append(formatDate(item.startAt))
+                                if (item.repeatDaily) append(" · daily")
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = { onCancel(item.id) }) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "Cancel scheduled download",
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
 }

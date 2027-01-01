@@ -109,3 +109,17 @@ data class FilterSource(
     val lastModified: String? = null,
     val error: String? = null
 )
+
+/** A download that starts later, optionally repeating every day. */
+@Entity(tableName = "scheduled_downloads")
+data class ScheduledDownload(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val url: String,
+    val fileName: String? = null,
+    val userAgent: String? = null,
+    /** Extra request headers as a JSON object. */
+    val headersJson: String? = null,
+    val startAt: Long,
+    val repeatDaily: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis()
+)

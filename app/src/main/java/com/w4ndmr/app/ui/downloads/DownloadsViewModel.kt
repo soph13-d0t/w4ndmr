@@ -7,6 +7,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.w4ndmr.app.AppContainer
+import com.w4ndmr.app.data.db.ScheduledDownload
+import com.w4ndmr.app.downloader.ScheduledDownloadScheduler
+import com.w4ndmr.app.downloader.encodeHeaders
 import com.w4ndmr.app.data.db.DownloadState
 import com.w4ndmr.app.data.db.DownloadTask
 import com.w4ndmr.app.data.net.DownloadSpec
@@ -42,6 +45,10 @@ data class StorageInfo(val free: Long, val total: Long) {
 class DownloadsViewModel(app: Application, private val container: AppContainer) : AndroidViewModel(app) {
 
     val tasks: StateFlow<List<DownloadTask>> = container.database.downloadDao().observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val scheduled: StateFlow<List<ScheduledDownload>> = container.database.scheduledDownloadDao()
+        .observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     var filter by mutableStateOf(DownloadFilter.ALL)
@@ -164,6 +171,39 @@ class DownloadsViewModel(app: Application, private val container: AppContainer) 
             } catch (error: Exception) {
                 message = error.message ?: "Unable to calculate checksums"
             }
+        }
+    }
+
+    fun schedule(
+        url: String,
+        fileName: String?,
+        userAgent: String?,
+        headers: Map<String, String>,
+        startAt: Long,
+        repeatDaily: Boolean
+    ) {
+        viewModelScope.launch {
+            val id = container.database.scheduledDownloadDao().insert(
+                ScheduledDownload(
+                    url = url,
+                    fileName = fileName,
+                    userAgent = userAgent,
+                    headersJson = encodeHeaders(headers),
+                    startAt = startAt,
+                    repeatDaily = repeatDaily
+                )
+            )
+            ScheduledDownloadScheduler.schedule(getApplication(), container.database
+                .scheduledDownloadDao().get(id) ?: return@launch)
+            message = "Download scheduled"
+        }
+    }
+
+    fun cancelScheduled(id: Long) {
+        viewModelScope.launch {
+            container.database.scheduledDownloadDao().deleteById(id)
+            ScheduledDownloadScheduler.cancel(getApplication(), id)
+            message = "Schedule removed"
         }
     }
 

@@ -199,3 +199,24 @@ interface FilterSourceDao {
     @Query("DELETE FROM filter_sources WHERE id = :id AND builtin = 0")
     suspend fun deleteById(id: Long)
 }
+
+@Dao
+interface ScheduledDownloadDao {
+    @Query("SELECT * FROM scheduled_downloads ORDER BY startAt ASC")
+    fun observeAll(): Flow<List<ScheduledDownload>>
+
+    @Query("SELECT * FROM scheduled_downloads ORDER BY startAt ASC")
+    suspend fun all(): List<ScheduledDownload>
+
+    @Query("SELECT * FROM scheduled_downloads WHERE id = :id")
+    suspend fun get(id: Long): ScheduledDownload?
+
+    @Insert
+    suspend fun insert(item: ScheduledDownload): Long
+
+    @Update
+    suspend fun update(item: ScheduledDownload)
+
+    @Query("DELETE FROM scheduled_downloads WHERE id = :id")
+    suspend fun deleteById(id: Long)
+}

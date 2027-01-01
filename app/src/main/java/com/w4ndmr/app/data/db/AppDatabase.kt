@@ -10,9 +10,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 @Database(
     entities = [
         DownloadTask::class, DownloadSegment::class, Bookmark::class, HistoryEntry::class,
-        SiteSetting::class, FilterSource::class
+        SiteSetting::class, FilterSource::class, ScheduledDownload::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -22,6 +22,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun historyDao(): HistoryDao
     abstract fun siteSettingDao(): SiteSettingDao
     abstract fun filterSourceDao(): FilterSourceDao
+    abstract fun scheduledDownloadDao(): ScheduledDownloadDao
 
     companion object {
         @Volatile
@@ -85,9 +86,28 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `scheduled_downloads` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`url` TEXT NOT NULL, " +
+                        "`fileName` TEXT, " +
+                        "`userAgent` TEXT, " +
+                        "`headersJson` TEXT, " +
+                        "`startAt` INTEGER NOT NULL, " +
+                        "`repeatDaily` INTEGER NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL)"
+                )
+            }
+        }
+
         fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "w4ndmr.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(
+            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
+            MIGRATION_5_6, MIGRATION_6_7
+        )
                 .build()
                 .also { instance = it }
         }
