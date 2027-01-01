@@ -63,7 +63,7 @@ jobs:
             SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           fi
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-          "$SDKMANAGER" "platforms;android-34" "build-tools;35.0.0"
+          "$SDKMANAGER" "platforms;android-37.2" "build-tools;36.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
@@ -108,7 +108,7 @@ jobs:
           set -euo pipefail
           APK_SOURCE="app/build/outputs/apk/debug/app-debug.apk"
           ASSET_NAME="w4ndmr-${VERSION_NAME}-arm64-v8a-debug.apk"
-          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           APKSIGNER="$BUILD_TOOLS/apksigner"
           AAPT="$BUILD_TOOLS/aapt"
           mkdir -p dist

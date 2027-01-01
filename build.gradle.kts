@@ -10,6 +10,7 @@ buildscript {
                 "org.bitbucket.b_c" -> if (requested.name == "jose4j") useVersion("0.9.7")
                 "io.opentelemetry" -> if (requested.name == "opentelemetry-api") useVersion("1.69.1")
                 "com.google.protobuf" -> useVersion("3.25.5")
+                "org.jetbrains.kotlin" -> if (requested.name == "kotlin-gradle-plugin") useVersion("2.5.0")
                 "org.apache.httpcomponents" -> when (requested.name) {
                     "httpclient" -> useVersion("4.5.14")
                     "httpcore" -> useVersion("4.4.16")
@@ -22,7 +23,6 @@ buildscript {
 
 plugins {
     alias(libs.plugins.android.application) apply false
-    alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.ksp) apply false
 }
@@ -39,6 +39,7 @@ subprojects {
                 "org.bitbucket.b_c" -> if (requested.name == "jose4j") useVersion("0.9.7")
                 "io.opentelemetry" -> if (requested.name == "opentelemetry-api") useVersion("1.69.1")
                 "com.google.protobuf" -> useVersion("3.25.5")
+                "org.jetbrains.kotlin" -> if (requested.name == "kotlin-gradle-plugin") useVersion("2.5.0")
                 "org.apache.httpcomponents" -> when (requested.name) {
                     "httpclient" -> useVersion("4.5.14")
                     "httpcore" -> useVersion("4.4.16")

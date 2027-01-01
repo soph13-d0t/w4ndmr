@@ -19,6 +19,21 @@
 - Restore interrupted downloads to the queue and recover them with WorkManager when the app starts or the network returns.
 - Calculate MD5 and SHA-256 checksums after completion, with an on-demand recalculation action.
 
+### Maintenance
+
+- Update libraries: Compose BOM `2026.12.00`, AndroidX Core `1.20.0`,
+  Activity `1.13.1`, Lifecycle `2.11.1`, Navigation `2.10.2`, WebKit `1.18.0`,
+  DataStore `1.3.0`, WorkManager `2.12.0`, core-splashscreen `1.2.0`, and
+  OkHttp `5.5.1`.
+- Upgrade the build toolchain to AGP `9.5.3` and Gradle `9.9.4`. Kotlin now
+  comes from the plugin's built-in Kotlin support, so
+  `org.jetbrains.kotlin.android` is no longer applied.
+- Compile against API 37 (`compileSdk 37.2`), which the updated AndroidX and
+  Compose artifacts require. `targetSdk` stays at 34 so that this change does
+  not opt the app into new runtime behavior such as forced edge-to-edge and
+  `dataSync` foreground service timeouts.
+- Refresh `gradle/verification-metadata.xml` for the new artifacts.
+
 ## 0.0.3
 
 - Reset the app version to `0.0.3` with versionCode `4`.

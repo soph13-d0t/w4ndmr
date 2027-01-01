@@ -2,7 +2,7 @@
 
 ## Build
 
-- JDK 17+ and Android SDK platform 34 / build-tools 35.0.0 are required.
+- JDK 17+ and Android SDK platform 37.2 / build-tools 36.0.0 are required.
 - `local.properties` is git-ignored; set `sdk.dir` or export `ANDROID_HOME`.
 - Debug build: `./gradlew assembleDebug`
 - Tests and lint: `./gradlew testDebugUnitTest lintDebug`
@@ -15,10 +15,11 @@
 
 ## Stack
 
-- Kotlin 2.4.21, AGP 8.13.2, Gradle 8.14.9, compileSdk 34, minSdk 26,
-  targetSdk 34.
-- Compose BOM 2024.10.01 + Material 3, Room 2.8.5 (KSP), OkHttp 4.12.0,
-  DataStore Preferences, WorkManager 2.9.1. Release builds enable R8 and
+- Kotlin 2.5.0 via AGP 9.5.3 built-in Kotlin (do not apply
+  `org.jetbrains.kotlin.android`), Gradle 9.9.4, compileSdk 37.2
+  (`compileSdkMinor = 2`), minSdk 26, targetSdk 34.
+- Compose BOM 2026.12.00 + Material 3, Room 2.8.5 (KSP), OkHttp 5.5.1,
+  DataStore 1.3.0, WorkManager 2.12.0. Release builds enable R8 and
   resource shrinking.
 - Manual dependency container: `AppContainer` created in `W4ndmrApp`.
 

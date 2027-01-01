@@ -174,7 +174,7 @@ Room schema (version 4):
 Requirements:
 
 - JDK 17 or newer (the reference build used OpenJDK 21).
-- Android SDK with platform 34 and build-tools 34.0.0.
+- Android SDK with platform 37.2 and build-tools 36.0.0.
 - Network access for Gradle and Maven dependencies.
 
 ```bash
@@ -217,7 +217,7 @@ splits {
 (the only `.so` files come from AndroidX dependencies). Verify the result:
 
 ```bash
-/opt/android-sdk/build-tools/34.0.0/aapt dump badging \
+/opt/android-sdk/build-tools/36.0.0/aapt dump badging \
   app/build/outputs/apk/debug/app-debug.apk | grep native-code
 # native-code: 'arm64-v8a'
 
