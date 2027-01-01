@@ -53,6 +53,7 @@ import com.w4ndmr.app.browser.HistoryScreen
 import com.w4ndmr.app.data.prefs.AppSettings
 import com.w4ndmr.app.files.FilesScreen
 import com.w4ndmr.app.files.FilesViewModel
+import com.w4ndmr.app.settings.BackupScreen
 import com.w4ndmr.app.settings.FilterSourcesScreen
 import com.w4ndmr.app.settings.SettingsScreen
 import com.w4ndmr.app.settings.SiteSettingsScreen
@@ -70,6 +71,7 @@ object Routes {
     const val HISTORY = "history"
     const val SITE_SETTINGS = "site_settings"
     const val FILTER_SOURCES = "filter_sources"
+    const val BACKUP = "backup"
 }
 
 @Composable
@@ -140,7 +142,14 @@ fun AppRoot(
                     adBlockRules = container.adBlocker.ruleCount,
                     onOpenDrawer = ::openDrawer,
                     onOpenSiteSettings = { nav.navigate(Routes.SITE_SETTINGS) },
-                    onOpenFilterSources = { nav.navigate(Routes.FILTER_SOURCES) }
+                    onOpenFilterSources = { nav.navigate(Routes.FILTER_SOURCES) },
+                    onOpenBackup = { nav.navigate(Routes.BACKUP) }
+                )
+            }
+            composable(Routes.BACKUP) {
+                BackupScreen(
+                    container = container,
+                    onBack = { nav.popBackStack() }
                 )
             }
             composable(Routes.FILTER_SOURCES) {

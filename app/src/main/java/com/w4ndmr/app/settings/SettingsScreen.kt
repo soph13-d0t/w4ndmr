@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.DesktopWindows
@@ -74,7 +75,8 @@ fun SettingsScreen(
     adBlockRules: Int,
     onOpenDrawer: () -> Unit,
     onOpenSiteSettings: () -> Unit = {},
-    onOpenFilterSources: () -> Unit = {}
+    onOpenFilterSources: () -> Unit = {},
+    onOpenBackup: () -> Unit = {}
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     var showHomepage by remember { mutableStateOf(false) }
@@ -178,6 +180,12 @@ fun SettingsScreen(
                     value = "Manage",
                     icon = Icons.Default.FilterList,
                     onClick = onOpenFilterSources
+                )
+                SettingRow(
+                    title = "Backup & restore",
+                    value = "Encrypted",
+                    icon = Icons.Default.Backup,
+                    onClick = onOpenBackup
                 )
                 SettingSwitch(
                     title = "Capture audio/video",

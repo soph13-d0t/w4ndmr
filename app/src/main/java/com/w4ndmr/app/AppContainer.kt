@@ -4,6 +4,7 @@ import android.content.Context
 import com.w4ndmr.app.browser.AdBlocker
 import com.w4ndmr.app.browser.SiteSettingsRepository
 import com.w4ndmr.app.browser.adblock.FilterListRepository
+import com.w4ndmr.app.data.backup.BackupManager
 import com.w4ndmr.app.data.db.AppDatabase
 import com.w4ndmr.app.data.net.Http
 import com.w4ndmr.app.data.prefs.SettingsRepository
@@ -21,6 +22,7 @@ class AppContainer(context: Context) {
     val secrets = SecretStore()
     val library = LibraryRepository(database.bookmarkDao(), database.historyDao())
     val siteSettings = SiteSettingsRepository(database.siteSettingDao())
+    val backups = BackupManager(database, settings)
     val files = FileRepository(appContext)
     val filterSources = FilterListRepository(appContext, database.filterSourceDao(), Http.client)
     val adBlocker = AdBlocker(filterSources)
