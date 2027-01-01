@@ -1,6 +1,7 @@
 package com.w4ndmr.app.browser
 
 import android.app.Activity
+import com.w4ndmr.app.browser.translate.TranslationLanguages
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
@@ -83,6 +84,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -203,6 +205,15 @@ fun BrowserScreen(
                 if (vm.showFindBar) {
                     FindBar(vm, Modifier.align(Alignment.TopCenter))
                 }
+            }
+            vm.translateBar?.let { bar ->
+                TranslateBarRow(
+                    bar = bar,
+                    translating = vm.translating,
+                    onTranslate = vm::translatePage,
+                    onNever = vm::neverTranslateCurrentSite,
+                    onDismiss = vm::dismissTranslateBar
+                )
             }
             BrowserBottomBar(vm = vm, onOpenDownloads = onOpenDownloads)
         }
@@ -1366,4 +1377,46 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+@Composable
+private fun TranslateBarRow(
+    bar: TranslateBar,
+    translating: Boolean,
+    onTranslate: () -> Unit,
+    onNever: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.Translate,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "${TranslationLanguages.label(bar.source)} page · translate to " +
+                    TranslationLanguages.label(bar.target) + "?",
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
+                modifier = Modifier.weight(1f)
+            )
+            if (translating) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+            } else {
+                TextButton(onClick = onTranslate) { Text("Translate") }
+                TextButton(onClick = onNever) { Text("Never") }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Default.Close, contentDescription = "Dismiss", modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+    }
 }

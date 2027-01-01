@@ -30,6 +30,7 @@ object SettingsKeys {
     val notifications = booleanPreferencesKey("notifications")
     val theme = stringPreferencesKey("theme")
     val accentColor = longPreferencesKey("accent_color")
+    val translateNever = stringPreferencesKey("translate_never")
 }
 
 class SettingsRepository(private val context: Context) {
@@ -54,7 +55,8 @@ class SettingsRepository(private val context: Context) {
             theme = prefs[SettingsKeys.theme]
                 ?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } }
                 ?: ThemeMode.SYSTEM,
-            accentColor = prefs[SettingsKeys.accentColor] ?: DEFAULT_ACCENT
+            accentColor = prefs[SettingsKeys.accentColor] ?: DEFAULT_ACCENT,
+            translateNever = prefs[SettingsKeys.translateNever] ?: ""
         )
     }
 

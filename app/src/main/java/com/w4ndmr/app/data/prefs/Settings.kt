@@ -33,5 +33,7 @@ data class AppSettings(
     val downloadSubdir: String = "",
     val notifications: Boolean = true,
     val theme: ThemeMode = ThemeMode.SYSTEM,
-    val accentColor: Long = DEFAULT_ACCENT
+    val accentColor: Long = DEFAULT_ACCENT,
+    /** Comma separated hosts the user asked never to translate. */
+    val translateNever: String = ""
 )

@@ -63,3 +63,10 @@ data class SiteSettingsState(
     val effective: EffectiveSiteSettings,
     val overridden: Boolean
 )
+
+/** State of the "translate this page?" bar shown under the toolbar. */
+data class TranslateBar(
+    val host: String,
+    val source: String,
+    val target: String
+)

@@ -23,8 +23,8 @@ android {
         applicationId = "com.w4ndmr.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = versionCodeOverride ?: 8
-        versionName = versionNameOverride ?: "0.0.8"
+        versionCode = versionCodeOverride ?: 9
+        versionName = versionNameOverride ?: "0.0.9"
 
         // arm64-v8a is the only supported ABI.
         ndk {

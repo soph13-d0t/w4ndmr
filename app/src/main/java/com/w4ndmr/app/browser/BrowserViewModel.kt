@@ -35,6 +35,9 @@ import com.w4ndmr.app.AppContainer
 import com.w4ndmr.app.browser.adblock.RequestInfo
 import com.w4ndmr.app.browser.adblock.ResourceType
 import com.w4ndmr.app.browser.adblock.ResourceTypeGuesser
+import com.w4ndmr.app.browser.translate.PageTranslateScript
+import com.w4ndmr.app.browser.translate.TranslationClient
+import com.w4ndmr.app.browser.translate.TranslationLanguages
 import com.w4ndmr.app.browser.userscripts.UserScriptRepository
 import com.w4ndmr.app.data.db.UserScript
 import com.w4ndmr.app.data.db.SiteSetting
@@ -111,9 +114,16 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
     var siteSettingsDialog by mutableStateOf<SiteSettingsState?>(null)
     private var ruleIndex: Map<String, SiteSetting> = emptyMap()
     private var userScripts: List<UserScript> = emptyList()
+    var translateBar by mutableStateOf<TranslateBar?>(null)
+        private set
+    var translating by mutableStateOf(false)
+        private set
     var readerArticle by mutableStateOf<ReadingModeExtractor.Article?>(null)
     var readerFontPercent by mutableStateOf(READER_FONT_DEFAULT)
         private set
+
+    private val translationClient = TranslationClient()
+    private var translateNeverHosts: Set<String> = emptySet()
 
     private var nextTabId = 1L
     private var suggestJob: Job? = null
@@ -321,6 +331,7 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
                 injectMediaProbe(view)
                 injectCosmeticFilters(tab, view, url)
                 injectUserScripts(tab, view, url, "document-end")
+                offerTranslation(view, url)
             }
         }
 
@@ -797,6 +808,85 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
         val current = tab.url.value
         if (current.isBlank()) return fallback
         return Uri.parse(current).host ?: fallback
+    }
+
+    init {
+        viewModelScope.launch {
+            settings.collect { current ->
+                translateNeverHosts = current.translateNever
+                    .split(',')
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .toSet()
+            }
+        }
+    }
+
+    /** Offers translation when the page language differs from the device language. */
+    private fun offerTranslation(view: WebView, url: String) {
+        val host = runCatching { java.net.URI(url).host }.getOrNull() ?: return
+        val target = TranslationLanguages.target()
+        if (host in translateNeverHosts) {
+            translateBar = null
+            return
+        }
+        view.evaluateJavascript(PageTranslateScript.DETECT_LANGUAGE) { raw ->
+            val detected = TranslationLanguages.normalize(raw)
+            translateBar = if (detected == null || detected == target) null
+            else TranslateBar(host = host, source = detected, target = target)
+        }
+    }
+
+    fun dismissTranslateBar() {
+        translateBar = null
+    }
+
+    fun neverTranslateCurrentSite() {
+        val bar = translateBar ?: return
+        translateBar = null
+        viewModelScope.launch {
+            val updated = (translateNeverHosts + bar.host).sorted().joinToString(",")
+            container.settings.put(com.w4ndmr.app.data.prefs.SettingsKeys.translateNever, updated)
+            message = "Translation disabled for ${bar.host}"
+        }
+    }
+
+    /** Translates the visible text blocks of the current page in place. */
+    fun translatePage() {
+        val bar = translateBar ?: return
+        val view = activeTab?.webView ?: return
+        if (translating) return
+        translating = true
+        view.evaluateJavascript(PageTranslateScript.collect) { raw ->
+            val blocks = runCatching {
+                val array = org.json.JSONArray(unescapeJavascript(raw))
+                (0 until array.length()).map { array.optString(it) }.filter { it.isNotBlank() }
+            }.getOrDefault(emptyList())
+            if (blocks.isEmpty()) {
+                translating = false
+                message = "Nothing to translate on this page"
+                return@evaluateJavascript
+            }
+            viewModelScope.launch {
+                val translated = blocks.map { block ->
+                    translationClient.translate(block, bar.target, bar.source) ?: ""
+                }
+                view.evaluateJavascript(PageTranslateScript.apply(translated), null)
+                translating = false
+                translateBar = null
+                val target = TranslationLanguages.label(bar.target)
+                message = if (translated.any { it.isNotBlank() }) "Translated to $target"
+                else "Translation failed"
+            }
+        }
+    }
+
+    private fun unescapeJavascript(raw: String): String {
+        val trimmed = raw.trim()
+        if (!trimmed.startsWith("\"")) return trimmed
+        return runCatching {
+            org.json.JSONArray("[$trimmed]").optString(0)
+        }.getOrDefault(trimmed)
     }
 
     /** Runs user scripts that asked for [runAt] on this page. */
