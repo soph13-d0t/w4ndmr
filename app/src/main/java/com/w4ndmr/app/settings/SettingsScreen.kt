@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Wifi
@@ -67,7 +68,12 @@ import com.w4ndmr.app.ui.components.SettingSwitch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(vm: SettingsViewModel, adBlockHosts: Int, onOpenDrawer: () -> Unit) {
+fun SettingsScreen(
+    vm: SettingsViewModel,
+    adBlockHosts: Int,
+    onOpenDrawer: () -> Unit,
+    onOpenSiteSettings: () -> Unit = {}
+) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     var showHomepage by remember { mutableStateOf(false) }
     var showSubdir by remember { mutableStateOf(false) }
@@ -178,6 +184,12 @@ fun SettingsScreen(vm: SettingsViewModel, adBlockHosts: Int, onOpenDrawer: () ->
                     checked = settings.incognitoDefault,
                     onCheckedChange = vm::setIncognitoDefault,
                     icon = Icons.Default.VisibilityOff
+                )
+                SettingRow(
+                    title = "Site settings",
+                    value = "Per-site overrides",
+                    icon = Icons.Default.Tune,
+                    onClick = onOpenSiteSettings
                 )
                 SettingSwitch(
                     title = "Clear data on exit",

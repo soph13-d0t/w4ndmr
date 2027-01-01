@@ -3,6 +3,7 @@ package com.w4ndmr.app.browser
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,12 +12,16 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Checkbox
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +38,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
@@ -78,6 +84,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -98,6 +105,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.text.BasicTextField
 import androidx.core.view.WindowCompat
@@ -105,6 +113,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toArgb
+import com.w4ndmr.app.ui.components.W4ndmrDivider
 import com.w4ndmr.app.ui.theme.W4ndmrPurpleDark
 import com.w4ndmr.app.ui.theme.W4ndmrYellow
 import com.w4ndmr.app.util.formatBytes
@@ -215,6 +224,13 @@ fun BrowserScreen(
     vm.jsDialog?.let { dialog ->
         JsDialog(vm, dialog)
     }
+    vm.siteSettingsDialog?.let { dialog ->
+        SiteSettingsDialog(vm, dialog)
+    }
+    vm.readerArticle?.let { article ->
+        BackHandler { vm.closeReader() }
+        ReaderOverlay(vm, article)
+    }
 }
 
 @Composable
@@ -311,6 +327,22 @@ private fun BrowserTopBar(
                             leadingIcon = { Icon(Icons.Default.ZoomIn, contentDescription = null) },
                             onClick = {
                                 vm.openZoomDialog()
+                                onMoreMenuChange(false)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Reading mode") },
+                            leadingIcon = { Icon(Icons.Default.MenuBook, contentDescription = null) },
+                            onClick = {
+                                vm.openReadingMode()
+                                onMoreMenuChange(false)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Site settings") },
+                            leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null) },
+                            onClick = {
+                                vm.openSiteSettings()
                                 onMoreMenuChange(false)
                             }
                         )
@@ -1169,6 +1201,98 @@ private fun MenuAction(label: String, onClick: () -> Unit) {
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.primary
     )
+}
+
+@Composable
+private fun SiteSettingsDialog(vm: BrowserViewModel, dialog: SiteSettingsState) {
+    AlertDialog(
+        onDismissRequest = { vm.dismissSiteSettings() },
+        title = { Text("Site settings") },
+        text = {
+            Column {
+                Text(dialog.host, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (dialog.overridden) "Custom settings for this site" else "Using browser defaults",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                SiteSettingToggle("JavaScript", dialog.effective.javaScript, vm::setSiteJavaScript)
+                SiteSettingToggle("Load images", dialog.effective.images, vm::setSiteImages)
+                SiteSettingToggle("Desktop site", dialog.effective.desktopMode, vm::setSiteDesktopMode)
+                SiteSettingToggle("Block ads", dialog.effective.adBlock, vm::setSiteAdBlock)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { vm.dismissSiteSettings() }) { Text("Done") }
+        },
+        dismissButton = if (dialog.overridden) {
+            { TextButton(onClick = { vm.resetSiteSettings() }) { Text("Use defaults") } }
+        } else {
+            null
+        }
+    )
+}
+
+@Composable
+private fun SiteSettingToggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+private fun ReaderOverlay(vm: BrowserViewModel, article: ReadingModeExtractor.Article) {
+    val scale = vm.readerFontPercent / 100f
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxSize().systemBarsPadding()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { vm.closeReader() }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Close reader")
+                }
+                Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                    Text(
+                        article.title.ifBlank { "Reading mode" },
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "${article.wordCount} words in ${article.paragraphCount} paragraphs",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = { vm.readerFontDown() }) {
+                    Text("A-", fontWeight = FontWeight.Bold)
+                }
+                IconButton(onClick = { vm.readerFontUp() }) {
+                    Text("A+", fontWeight = FontWeight.Bold)
+                }
+            }
+            W4ndmrDivider()
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+            ) {
+                Text(
+                    article.text,
+                    fontSize = (16f * scale).sp,
+                    lineHeight = (26f * scale).sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+    }
 }
 
 @Composable

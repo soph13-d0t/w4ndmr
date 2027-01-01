@@ -57,3 +57,9 @@ data class LinkContextMenu(
     val imageUrl: String?,
     val text: String?
 )
+
+data class SiteSettingsState(
+    val host: String,
+    val effective: EffectiveSiteSettings,
+    val overridden: Boolean
+)

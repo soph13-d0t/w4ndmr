@@ -32,6 +32,7 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.w4ndmr.app.AppContainer
+import com.w4ndmr.app.data.db.SiteSetting
 import com.w4ndmr.app.data.net.DEFAULT_USER_AGENT
 import com.w4ndmr.app.data.net.DESKTOP_USER_AGENT
 import com.w4ndmr.app.data.net.DownloadSpec
@@ -54,10 +55,16 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.io.ByteArrayInputStream
 
 private const val MAX_DETECTED = 50
 private const val MEDIA_BRIDGE_NAME = "W4ndmrMedia"
+private const val READER_HTML_SCRIPT =
+    "(function(){return document.documentElement?document.documentElement.outerHTML:'';})()"
+private const val READER_FONT_DEFAULT = 100
+private const val READER_FONT_MIN = 70
+private const val READER_FONT_MAX = 200
 
 // WebMessageListener origin rules only accept a hostname, a "*.domain" pattern or an IP
 // literal; a bare "*" is the documented "any origin" rule. Chromium rejects "https://*".
@@ -96,6 +103,11 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
         private set
     var adBlockEnabled by mutableStateOf(true)
         private set
+    var siteSettingsDialog by mutableStateOf<SiteSettingsState?>(null)
+    private var ruleIndex: Map<String, SiteSetting> = emptyMap()
+    var readerArticle by mutableStateOf<ReadingModeExtractor.Article?>(null)
+    var readerFontPercent by mutableStateOf(READER_FONT_DEFAULT)
+        private set
 
     private var nextTabId = 1L
     private var suggestJob: Job? = null
@@ -117,11 +129,13 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
                 }
                 container.adBlocker.enabled = current.adBlock
                 if (uaChanged) {
-                    tabs.forEach { tab ->
-                        tab.webView.settings.userAgentString =
-                            if (current.desktopMode) DESKTOP_USER_AGENT else DEFAULT_USER_AGENT
-                    }
+                    tabs.forEach { tab -> applyUserAgent(tab, effectiveFor(tab.url.value)) }
                 }
+            }
+        }
+        viewModelScope.launch {
+            container.siteSettings.settings.collect { rules ->
+                ruleIndex = rules.associateBy { it.host }
             }
         }
         viewModelScope.launch {
@@ -136,6 +150,7 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
         if (select) selectTab(tab.id)
         val target = url ?: settings.value.homepage
         if (WebUrlPolicy.isHttpUrl(target)) {
+            applySiteSettings(tab, target)
             tab.webView.loadUrl(target)
             omniboxText = target
         } else {
@@ -257,7 +272,7 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             val url = request.url.toString()
-            if (container.adBlocker.shouldBlock(url)) return blockedResponse()
+            if (isAdBlocked(tab, url)) return blockedResponse()
             if (captureMedia) {
                 StreamType.detect(url)?.let { detectStream(tab, url, it) }
             }
@@ -271,6 +286,7 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
             tab.loading.value = true
             tab.progress.value = 0
             tab.url.value = url
+            applySiteSettings(tab, url)
             if (WebUrlPolicy.isHttpUrl(url)) omniboxText = url
         }
 
@@ -648,6 +664,7 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
             newTab(url = url)
             return
         }
+        applySiteSettings(tab, url)
         tab.webView.loadUrl(url)
         omniboxText = url
     }
@@ -663,7 +680,9 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
     }
 
     fun reload() {
-        activeTab?.webView?.reload()
+        val tab = activeTab ?: return
+        applySiteSettings(tab, tab.url.value)
+        tab.webView.reload()
     }
 
     fun stopLoading() {
@@ -672,7 +691,12 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
 
     fun reloadOrStop() {
         val tab = activeTab ?: return
-        if (tab.loading.value) tab.webView.stopLoading() else tab.webView.reload()
+        if (tab.loading.value) {
+            tab.webView.stopLoading()
+        } else {
+            applySiteSettings(tab, tab.url.value)
+            tab.webView.reload()
+        }
     }
 
     fun goHome() {
@@ -704,6 +728,122 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
             activeTab?.webView?.reload()
             message = if (next) "Desktop mode enabled" else "Desktop mode disabled"
         }
+    }
+
+    private fun effectiveFor(url: String?): EffectiveSiteSettings = SiteSettingsPolicy.resolve(
+        SiteSettingsPolicy.hostOf(url),
+        ruleIndex,
+        EffectiveSiteSettings(
+            javaScript = true,
+            images = true,
+            desktopMode = desktopMode,
+            adBlock = adBlockEnabled
+        )
+    )
+
+    private fun applyUserAgent(tab: BrowserTab, effective: EffectiveSiteSettings) {
+        val agent = if (effective.desktopMode) DESKTOP_USER_AGENT else DEFAULT_USER_AGENT
+        runCatching {
+            if (tab.webView.settings.userAgentString != agent) {
+                tab.webView.settings.userAgentString = agent
+            }
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun applySiteSettings(tab: BrowserTab, url: String) {
+        val effective = effectiveFor(url)
+        runCatching {
+            val webSettings = tab.webView.settings
+            if (webSettings.javaScriptEnabled != effective.javaScript) {
+                webSettings.javaScriptEnabled = effective.javaScript
+            }
+            webSettings.blockNetworkImage = !effective.images
+        }
+        applyUserAgent(tab, effective)
+    }
+
+    private fun isAdBlocked(tab: BrowserTab, url: String): Boolean {
+        if (!adBlockEnabled) return false
+        val page = tab.url.value.takeIf { it.isNotBlank() } ?: url
+        if (!effectiveFor(page).adBlock) return false
+        return container.adBlocker.shouldBlock(url)
+    }
+
+    fun openSiteSettings() {
+        val url = activeTab?.url?.value.orEmpty()
+        val host = SiteSettingsPolicy.hostOf(url)
+        if (host == null) {
+            message = "Site settings are not available on this page"
+            return
+        }
+        siteSettingsDialog = SiteSettingsState(
+            host = host,
+            effective = effectiveFor(url),
+            overridden = ruleIndex.containsKey(host)
+        )
+    }
+
+    fun dismissSiteSettings() {
+        siteSettingsDialog = null
+    }
+
+    fun setSiteJavaScript(enabled: Boolean) = updateSiteRule { it.copy(javaScript = enabled) }
+
+    fun setSiteImages(enabled: Boolean) = updateSiteRule { it.copy(images = enabled) }
+
+    fun setSiteDesktopMode(enabled: Boolean) = updateSiteRule { it.copy(desktopMode = enabled) }
+
+    fun setSiteAdBlock(enabled: Boolean) = updateSiteRule { it.copy(adBlock = enabled) }
+
+    private fun updateSiteRule(transform: (SiteSetting) -> SiteSetting) {
+        val dialog = siteSettingsDialog ?: return
+        val current = ruleIndex[dialog.host] ?: SiteSetting(host = dialog.host)
+        val updated = transform(current).copy(host = dialog.host, updatedAt = System.currentTimeMillis())
+        ruleIndex = ruleIndex + (dialog.host to updated)
+        siteSettingsDialog = dialog.copy(effective = effectiveFor(dialog.host), overridden = true)
+        reloadWithSiteSettings(dialog.host)
+        viewModelScope.launch { container.siteSettings.upsert(updated) }
+    }
+
+    fun resetSiteSettings() {
+        val dialog = siteSettingsDialog ?: return
+        ruleIndex = ruleIndex - dialog.host
+        siteSettingsDialog = dialog.copy(effective = effectiveFor(dialog.host), overridden = false)
+        reloadWithSiteSettings(dialog.host)
+        viewModelScope.launch { container.siteSettings.delete(dialog.host) }
+    }
+
+    private fun reloadWithSiteSettings(host: String) {
+        val tab = activeTab ?: return
+        applySiteSettings(tab, "https://$host")
+        tab.webView.reload()
+    }
+
+    fun openReadingMode() {
+        val tab = activeTab ?: return
+        tab.webView.evaluateJavascript(READER_HTML_SCRIPT) { result ->
+            val html = runCatching { JSONTokener(result).nextValue() as? String }.getOrNull()
+            val article = ReadingModeExtractor.extract(html, tab.webView.title.orEmpty())
+            if (article == null) {
+                message = "No readable article found on this page"
+            } else {
+                readerArticle = article
+                readerFontPercent = READER_FONT_DEFAULT
+            }
+        }
+    }
+
+    fun closeReader() {
+        readerArticle = null
+    }
+
+    fun readerFontUp() {
+        readerFontPercent = (readerFontPercent + 10).coerceAtMost(READER_FONT_MAX)
+    }
+
+    fun readerFontDown() {
+        readerFontPercent = (readerFontPercent - 10).coerceAtLeast(READER_FONT_MIN)
     }
 
     fun showFindBar() {

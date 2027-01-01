@@ -10,6 +10,14 @@
   artifacts. The new application ID installs alongside the previous build, so
   existing app data is not migrated.
 
+### Browser
+
+- Add reading mode: the current page is reduced to its article text and shown
+  in a full-screen reader with A- / A+ scaling plus a word and paragraph count.
+- Add per-site settings for JavaScript, image loading, desktop user agent and
+  ad blocking. Rules apply to subdomains and refine their parent rule; the
+  browser menu edits the current site, Settings lists, adds and clears rules.
+
 ### Downloads
 
 - Expand the download details sheet with request headers, user-agent, persisted retry count, and MD5/SHA-256 checksums.

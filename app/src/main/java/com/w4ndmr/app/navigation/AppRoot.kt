@@ -54,6 +54,7 @@ import com.w4ndmr.app.data.prefs.AppSettings
 import com.w4ndmr.app.files.FilesScreen
 import com.w4ndmr.app.files.FilesViewModel
 import com.w4ndmr.app.settings.SettingsScreen
+import com.w4ndmr.app.settings.SiteSettingsScreen
 import com.w4ndmr.app.settings.SettingsViewModel
 import com.w4ndmr.app.ui.downloads.DownloadsScreen
 import com.w4ndmr.app.ui.downloads.DownloadsViewModel
@@ -66,6 +67,7 @@ object Routes {
     const val SETTINGS = "settings"
     const val BOOKMARKS = "bookmarks"
     const val HISTORY = "history"
+    const val SITE_SETTINGS = "site_settings"
 }
 
 @Composable
@@ -131,7 +133,18 @@ fun AppRoot(
                 FilesScreen(filesVm, onOpenDrawer = ::openDrawer)
             }
             composable(Routes.SETTINGS) {
-                SettingsScreen(settingsVm, container.adBlocker.size, onOpenDrawer = ::openDrawer)
+                SettingsScreen(
+                    vm = settingsVm,
+                    adBlockHosts = container.adBlocker.size,
+                    onOpenDrawer = ::openDrawer,
+                    onOpenSiteSettings = { nav.navigate(Routes.SITE_SETTINGS) }
+                )
+            }
+            composable(Routes.SITE_SETTINGS) {
+                SiteSettingsScreen(
+                    container = container,
+                    onBack = { nav.popBackStack() }
+                )
             }
             composable(Routes.BOOKMARKS) {
                 BookmarksScreen(

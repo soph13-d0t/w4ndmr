@@ -77,3 +77,17 @@ data class HistoryEntry(
     val visitedAt: Long = System.currentTimeMillis(),
     val visitCount: Int = 1
 )
+
+/** Per-origin overrides; a null field means "inherit the browser default". */
+@Entity(tableName = "site_settings")
+data class SiteSetting(
+    @PrimaryKey val host: String,
+    val javaScript: Boolean? = null,
+    val images: Boolean? = null,
+    val desktopMode: Boolean? = null,
+    val adBlock: Boolean? = null,
+    val updatedAt: Long = System.currentTimeMillis()
+) {
+    val hasOverride: Boolean
+        get() = javaScript != null || images != null || desktopMode != null || adBlock != null
+}

@@ -41,6 +41,13 @@ text tabs, and a "File(s) detected!" media dialog.
   image, copy, share.
 - JavaScript alert / confirm / prompt are surfaced as Compose dialogs instead
   of WebView-owned windows.
+- Reading mode: the page's HTML is extracted into an article (page chrome,
+  navigation, scripts and short blocks dropped) and shown in a full-screen
+  reader with A- / A+ font scaling and a word/paragraph count.
+- Per-site settings: JavaScript, image loading, desktop UA and ad blocking can
+  be overridden per host from the browser menu. A rule covers its subdomains,
+  subdomain rules refine their parent, and unset fields follow the browser
+  defaults. Saved rules are listed, added and cleared in Settings.
 
 ### Download engine
 - Foreground `DownloadService` (`dataSync`) with a queue and a summary
@@ -121,7 +128,7 @@ text tabs, and a "File(s) detected!" media dialog.
   only, notifications, default subfolder.
 - Browser: search engine, homepage, desktop mode default, ad blocking,
   capture audio/video (HLS/DASH sniffing), incognito default, clear data on
-  exit.
+  exit, and a Site settings screen for per-host overrides.
 - Appearance: system / light / dark theme.
 - About section with version and ABI information.
 
@@ -159,7 +166,7 @@ app/src/main/java/com/w4ndmr/app/
   util/                      Formatting, media types, view-model factory
 ```
 
-Room schema (version 4):
+Room schema (version 5):
 
 - `DownloadTask` - URL, filename, MIME, paths, MediaStore URI, sizes, state,
   error, range support, segment count, category, headers, cookies, UA, referer,
@@ -168,6 +175,8 @@ Room schema (version 4):
 - `DownloadSegment` - `(taskId, idx)` primary key, byte range, downloaded bytes.
 - `Bookmark` - title, URL, folder, created timestamp.
 - `HistoryEntry` - title, URL, visited timestamp, visit count (unique URL).
+- `SiteSetting` - host primary key, optional JavaScript / images / desktop mode
+  / ad block overrides, updated timestamp.
 
 ## Build
 

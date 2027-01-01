@@ -154,3 +154,24 @@ interface HistoryDao {
     @Query("DELETE FROM history")
     suspend fun clear()
 }
+
+@Dao
+interface SiteSettingDao {
+    @Query("SELECT * FROM site_settings ORDER BY host")
+    fun observeAll(): Flow<List<SiteSetting>>
+
+    @Query("SELECT * FROM site_settings ORDER BY updatedAt DESC")
+    suspend fun all(): List<SiteSetting>
+
+    @Query("SELECT * FROM site_settings WHERE host = :host")
+    suspend fun get(host: String): SiteSetting?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(setting: SiteSetting)
+
+    @Query("DELETE FROM site_settings WHERE host = :host")
+    suspend fun delete(host: String)
+
+    @Query("DELETE FROM site_settings")
+    suspend fun clear()
+}

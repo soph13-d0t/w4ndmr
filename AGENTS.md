@@ -37,9 +37,12 @@
 - Persisted cookies and extra headers are encrypted with `SecretStore`
   (Android Keystore). Incognito tabs must not capture cookies.
 - Room schema exports live in `app/schemas`; bump the DB version and add a
-  migration for any entity change. Current schema version: 4.
+  migration for any entity change. Current schema version: 5.
 - Retry decisions live in `downloader/DownloadRetryPolicy.kt`; file checksums
   live in `downloader/HashUtils.kt`.
+- Per-site overrides are resolved by `browser/SiteSettingsPolicy.kt` (rule
+  matching, defaults) and stored through `browser/SiteSettingsRepository.kt`;
+  reading mode extraction lives in `browser/ReadingModeExtractor.kt`.
 - `DownloadScheduler` starts the foreground service and enqueues a one-time
   WorkManager recovery job; `DownloadRecoveryWorker` restores queued work and
   starts the service when unfinished tasks exist.
