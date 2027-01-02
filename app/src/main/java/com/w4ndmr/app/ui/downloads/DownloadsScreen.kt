@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -43,7 +44,7 @@ import com.w4ndmr.app.util.formatSpeed
 @Composable
 fun DownloadsScreen(
     vm: DownloadsViewModel,
-    onOpenDrawer: () -> Unit,
+    onBack: () -> Unit,
     onOpenFiles: () -> Unit,
     onOpenBrowser: () -> Unit
 ) {
@@ -89,7 +90,7 @@ fun DownloadsScreen(
             } else {
                 DownloadsTopBar(
                     vm = vm,
-                    onOpenDrawer = onOpenDrawer,
+                    onBack = onBack,
                     searchOpen = searchOpen,
                     query = query,
                     onQueryChange = { query = it },
@@ -323,7 +324,7 @@ private fun SelectionTopBar(
 @Composable
 private fun DownloadsTopBar(
     vm: DownloadsViewModel,
-    onOpenDrawer: () -> Unit,
+    onBack: () -> Unit,
     searchOpen: Boolean,
     query: String,
     onQueryChange: (String) -> Unit,
@@ -345,8 +346,8 @@ private fun DownloadsTopBar(
                 modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onOpenDrawer, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Default.Menu, contentDescription = "Menu", tint = iconTint)
+                IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = iconTint)
                 }
                 Text(
                     "Downloads",

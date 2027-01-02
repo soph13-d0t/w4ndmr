@@ -1,6 +1,12 @@
 package com.w4ndmr.app.browser
 
 import android.app.Activity
+import com.w4ndmr.app.browser.drawer.BookmarksDrawerPane
+import com.w4ndmr.app.browser.drawer.BookmarksPaneState
+import com.w4ndmr.app.browser.drawer.DrawerController
+import com.w4ndmr.app.browser.drawer.DrawerSides
+import com.w4ndmr.app.browser.drawer.TabsDrawerPane
+import com.w4ndmr.app.browser.drawer.TwoPaneDrawer
 import com.w4ndmr.app.browser.translate.TranslationLanguages
 import android.content.Context
 import android.content.ContextWrapper
@@ -14,6 +20,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Checkbox
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Lock
@@ -107,6 +114,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.text.BasicTextField
@@ -123,7 +131,6 @@ import com.w4ndmr.app.util.formatBytes
 @Composable
 fun BrowserScreen(
     vm: BrowserViewModel,
-    onOpenDrawer: () -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenBookmarks: () -> Unit,
     onOpenHistory: () -> Unit,
@@ -134,6 +141,21 @@ fun BrowserScreen(
     val view = LocalView.current
     val chromeColor = W4ndmrTealDark
     var moreMenu by remember { mutableStateOf(false) }
+    val drawer = remember { DrawerController() }
+    val bookmarksState = remember { BookmarksPaneState() }
+    val bookmarks by vm.bookmarks.collectAsStateWithLifecycle()
+    val tabsSide = DrawerSides.tabs(vm.swapDrawerSides)
+    val bookmarksSide = DrawerSides.bookmarks(vm.swapDrawerSides)
+
+    fun openTabsDrawer() {
+        if (drawer.target != drawer.targetFor(tabsSide)) drawer.close()
+        drawer.open(drawer.targetFor(tabsSide))
+    }
+
+    fun openBookmarksDrawer() {
+        if (drawer.target != drawer.targetFor(bookmarksSide)) drawer.close()
+        drawer.open(drawer.targetFor(bookmarksSide))
+    }
 
     DisposableEffect(view, chromeColor) {
         val window = view.context.findActivity()?.window
@@ -148,6 +170,10 @@ fun BrowserScreen(
         }
     }
 
+    LaunchedEffect(vm.readerArticle, vm.showMediaSheet, vm.jsDialog) {
+        drawer.setDrawerLocked(vm.readerArticle != null || vm.showMediaSheet || vm.jsDialog != null)
+    }
+
     LaunchedEffect(vm.message) {
         vm.message?.let {
             snackbar.showSnackbar(it)
@@ -156,73 +182,130 @@ fun BrowserScreen(
     }
 
     Box(Modifier.fillMaxSize().navigationBarsPadding()) {
-        Column(Modifier.fillMaxSize()) {
-            BrowserTopBar(
-                vm = vm,
-                focusManager = focusManager,
-                moreMenu = moreMenu,
-                onMoreMenuChange = { moreMenu = it },
-                onOpenDrawer = onOpenDrawer,
-                onOpenDownloads = onOpenDownloads,
-                onOpenBookmarks = onOpenBookmarks,
-                onOpenHistory = onOpenHistory,
-                onOpenSettings = onOpenSettings
-            )
-            Box(Modifier.weight(1f).fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
-                val tab = vm.activeTab
-                if (tab != null) {
-                    AndroidView(
-                        factory = { context -> android.widget.FrameLayout(context) },
-                        modifier = Modifier.fillMaxSize(),
-                        update = { container ->
-                            val web = tab.webView
-                            if (web.parent !== container) {
-                                (web.parent as? android.view.ViewGroup)?.removeView(web)
-                                container.removeAllViews()
-                                container.addView(
-                                    web,
-                                    android.widget.FrameLayout.LayoutParams(
-                                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                                        android.view.ViewGroup.LayoutParams.MATCH_PARENT
-                                    )
-                                )
-                            }
-                        }
-                    )
-                } else {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+        TwoPaneDrawer(
+            controller = drawer,
+            tabsSide = tabsSide,
+            onBack = {
+                drawer.side(drawer.target) == bookmarksSide && bookmarksState.navigateBack()
+            },
+            tabsPane = {
+                TabsDrawerPane(
+                    tabs = vm.tabs.toList(),
+                    activeId = vm.activeTabId,
+                    onSelect = { id ->
+                        vm.selectTab(id)
+                        drawer.close()
+                    },
+                    onClose = { id ->
+                        val lastTab = vm.tabs.size <= 1
+                        vm.closeTab(id)
+                        if (lastTab) drawer.close()
+                    },
+                    onCloseOthers = { id -> vm.closeOtherTabs(id) },
+                    onCloseAll = {
+                        vm.closeAllTabs()
+                        drawer.close()
+                    },
+                    onNewTab = { incognito ->
+                        vm.newTab(incognito = incognito)
+                        drawer.close()
                     }
-                }
-                if (tab?.loading?.value == true) {
-                    LinearProgressIndicator(
-                        progress = { tab.progress.value / 100f },
-                        modifier = Modifier.fillMaxWidth().height(2.dp).align(Alignment.TopCenter),
-                        color = MaterialTheme.colorScheme.error,
-                        trackColor = MaterialTheme.colorScheme.error.copy(alpha = 0.15f)
-                    )
-                }
-                if (vm.showFindBar) {
-                    FindBar(vm, Modifier.align(Alignment.TopCenter))
-                }
-            }
-            vm.translateBar?.let { bar ->
-                TranslateBarRow(
-                    bar = bar,
-                    translating = vm.translating,
-                    onTranslate = vm::translatePage,
-                    onNever = vm::neverTranslateCurrentSite,
-                    onDismiss = vm::dismissTranslateBar
+                )
+            },
+            bookmarksPane = {
+                BookmarksDrawerPane(
+                    bookmarks = bookmarks,
+                    folders = bookmarks.map { it.folder }.filter { it.isNotBlank() }.distinct().sorted(),
+                    state = bookmarksState,
+                    onOpenUrl = { url ->
+                        vm.loadUrl(url)
+                        drawer.close()
+                    },
+                    onOpenInNewTab = { url ->
+                        vm.newTab(url)
+                        drawer.close()
+                    },
+                    onCopyLink = { url -> vm.copyText(url) },
+                    onDelete = { bookmark -> vm.deleteBookmark(bookmark) },
+                    onAddCurrent = { vm.addCurrentBookmark(bookmarksState.folder) },
+                    onNewFolder = { name -> vm.addCurrentBookmark(name) },
+                    onManage = {
+                        drawer.close()
+                        onOpenBookmarks()
+                    }
                 )
             }
-            BrowserBottomBar(vm = vm, onOpenDownloads = onOpenDownloads)
+        ) {
+            Column(Modifier.fillMaxSize()) {
+                BrowserTopBar(
+                    vm = vm,
+                    focusManager = focusManager,
+                    moreMenu = moreMenu,
+                    onMoreMenuChange = { moreMenu = it },
+                    onOpenTabs = ::openTabsDrawer,
+                    onOpenBookmarksDrawer = ::openBookmarksDrawer,
+                    onOpenDownloads = onOpenDownloads,
+                    onOpenBookmarks = onOpenBookmarks,
+                    onOpenHistory = onOpenHistory,
+                    onOpenSettings = onOpenSettings
+                )
+                Box(Modifier.weight(1f).fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
+                    val tab = vm.activeTab
+                    if (tab != null) {
+                        AndroidView(
+                            factory = { context -> android.widget.FrameLayout(context) },
+                            modifier = Modifier.fillMaxSize(),
+                            update = { container ->
+                                val web = tab.webView
+                                if (web.parent !== container) {
+                                    (web.parent as? android.view.ViewGroup)?.removeView(web)
+                                    container.removeAllViews()
+                                    container.addView(
+                                        web,
+                                        android.widget.FrameLayout.LayoutParams(
+                                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                                            android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                                        )
+                                    )
+                                }
+                            }
+                        )
+                    } else {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                    if (tab?.loading?.value == true) {
+                        LinearProgressIndicator(
+                            progress = { tab.progress.value / 100f },
+                            modifier = Modifier.fillMaxWidth().height(2.dp).align(Alignment.TopCenter),
+                            color = MaterialTheme.colorScheme.error,
+                            trackColor = MaterialTheme.colorScheme.error.copy(alpha = 0.15f)
+                        )
+                    }
+                    if (vm.showFindBar) {
+                        FindBar(vm, Modifier.align(Alignment.TopCenter))
+                    }
+                }
+                vm.translateBar?.let { bar ->
+                    TranslateBarRow(
+                        bar = bar,
+                        translating = vm.translating,
+                        onTranslate = vm::translatePage,
+                        onNever = vm::neverTranslateCurrentSite,
+                        onDismiss = vm::dismissTranslateBar
+                    )
+                }
+                BrowserBottomBar(
+                    vm = vm,
+                    onOpenDownloads = onOpenDownloads,
+                    onOpenTabs = ::openTabsDrawer
+                )
+        }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 64.dp))
     }
 
-    if (vm.isTabSwitcherOpen) {
-        TabSwitcherSheet(vm)
-    }
     if (vm.showMediaSheet) {
         MediaSheet(vm)
     }
@@ -238,6 +321,9 @@ fun BrowserScreen(
     vm.siteSettingsDialog?.let { dialog ->
         SiteSettingsDialog(vm, dialog)
     }
+    BackHandler(enabled = !drawer.isOpen && (vm.showFindBar || vm.omniboxFocused)) {
+        if (vm.showFindBar) vm.closeFindBar() else focusManager.clearFocus()
+    }
     vm.readerArticle?.let { article ->
         BackHandler { vm.closeReader() }
         ReaderOverlay(vm, article)
@@ -250,7 +336,8 @@ private fun BrowserTopBar(
     focusManager: FocusManager,
     moreMenu: Boolean,
     onMoreMenuChange: (Boolean) -> Unit,
-    onOpenDrawer: () -> Unit,
+    onOpenTabs: () -> Unit,
+    onOpenBookmarksDrawer: () -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenBookmarks: () -> Unit,
     onOpenHistory: () -> Unit,
@@ -262,15 +349,15 @@ private fun BrowserTopBar(
                 modifier = Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onOpenDrawer, modifier = Modifier.size(40.dp)) {
+                IconButton(onClick = onOpenTabs, modifier = Modifier.size(40.dp)) {
                     Icon(
                         Icons.Default.Menu,
-                        contentDescription = "Menu",
+                        contentDescription = "Tabs",
                         modifier = Modifier.size(22.dp),
                         tint = MaterialTheme.colorScheme.onPrimary
                     )
                 }
-                TabCountChip(vm)
+                TabCountChip(vm, onOpenTabs)
                 Spacer(Modifier.width(8.dp))
                 PageIdentity(vm, Modifier.weight(1f))
                 Box {
@@ -411,6 +498,14 @@ private fun BrowserTopBar(
                             text = { Text("Bookmarks") },
                             leadingIcon = { Icon(Icons.Default.Bookmark, contentDescription = null) },
                             onClick = {
+                                onOpenBookmarksDrawer()
+                                onMoreMenuChange(false)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Manage bookmarks") },
+                            leadingIcon = { Icon(Icons.Default.Bookmarks, contentDescription = null) },
+                            onClick = {
                                 onOpenBookmarks()
                                 onMoreMenuChange(false)
                             }
@@ -503,13 +598,13 @@ private fun BrowserTopBar(
 }
 
 @Composable
-private fun TabCountChip(vm: BrowserViewModel) {
+private fun TabCountChip(vm: BrowserViewModel, onClick: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f),
         modifier = Modifier
             .height(36.dp)
-            .clickable { vm.toggleTabSwitcher(true) }
+            .clickable(onClick = onClick)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp),
@@ -653,7 +748,11 @@ private fun Omnibox(
 }
 
 @Composable
-private fun BrowserBottomBar(vm: BrowserViewModel, onOpenDownloads: () -> Unit) {
+private fun BrowserBottomBar(
+    vm: BrowserViewModel,
+    onOpenDownloads: () -> Unit,
+    onOpenTabs: () -> Unit
+) {
     Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
         Column {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -683,7 +782,7 @@ private fun BrowserBottomBar(vm: BrowserViewModel, onOpenDownloads: () -> Unit) 
                     label = "Tabs",
                     badge = vm.tabs.size.takeIf { it > 1 },
                     modifier = Modifier.weight(1f)
-                ) { vm.toggleTabSwitcher(true) }
+                ) { onOpenTabs() }
                 BrowserBottomAction(
                     icon = Icons.Default.Download,
                     label = "Downloads",
@@ -761,133 +860,6 @@ private fun FindBar(vm: BrowserViewModel, modifier: Modifier = Modifier) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TabSwitcherSheet(vm: BrowserViewModel) {
-    var confirmCloseAll by remember { mutableStateOf(false) }
-    ModalBottomSheet(
-        onDismissRequest = { vm.toggleTabSwitcher(false) },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Tabs", style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        "${vm.tabs.size} open",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                TextButton(onClick = { confirmCloseAll = true }) { Text("Close all") }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { vm.newTab() }) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("New tab")
-                }
-                TextButton(onClick = { vm.newTab(incognito = true) }) {
-                    Icon(Icons.Default.VisibilityOff, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Incognito")
-                }
-            }
-            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
-                modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(vm.tabs, key = { it.id }) { tab ->
-                    val active = tab.id == vm.activeTabId
-                    Card(
-                        modifier = Modifier.fillMaxWidth().clickable {
-                            vm.selectTab(tab.id)
-                            vm.toggleTabSwitcher(false)
-                        },
-                        border = BorderStroke(
-                            if (active) 2.dp else 1.dp,
-                            if (active) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.outlineVariant
-                        ),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (active) {
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                            } else {
-                                MaterialTheme.colorScheme.surface
-                            }
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = if (active) 2.dp else 0.dp)
-                    ) {
-                        Column(Modifier.padding(10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (tab.incognito) {
-                                    Icon(
-                                        Icons.Default.VisibilityOff,
-                                        contentDescription = "Incognito",
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                }
-                                Text(
-                                    tab.title.value,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                if (active) {
-                                    Text(
-                                        "Active",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                }
-                                IconButton(
-                                    onClick = { vm.closeTab(tab.id) },
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.Close,
-                                        contentDescription = "Close tab",
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                            Text(
-                                tab.url.value.ifBlank { "New tab" },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(24.dp))
-        }
-    }
-    if (confirmCloseAll) {
-        AlertDialog(
-            onDismissRequest = { confirmCloseAll = false },
-            title = { Text("Close all tabs?") },
-            text = { Text("All ${vm.tabs.size} tabs will be closed and a new tab will open.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmCloseAll = false
-                    vm.closeAllTabs()
-                }) { Text("Close all") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmCloseAll = false }) { Text("Cancel") }
-            }
-        )
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

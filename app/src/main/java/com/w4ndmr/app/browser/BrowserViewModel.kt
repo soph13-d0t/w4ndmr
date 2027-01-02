@@ -40,6 +40,7 @@ import com.w4ndmr.app.browser.translate.TranslationClient
 import com.w4ndmr.app.browser.translate.TranslationLanguages
 import com.w4ndmr.app.browser.userscripts.UserScriptRepository
 import com.w4ndmr.app.data.db.UserScript
+import com.w4ndmr.app.data.db.Bookmark
 import com.w4ndmr.app.data.db.SiteSetting
 import com.w4ndmr.app.data.net.DEFAULT_USER_AGENT
 import com.w4ndmr.app.data.net.DESKTOP_USER_AGENT
@@ -59,6 +60,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -85,6 +87,11 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
     private val settings = container.settings.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
+    val bookmarks: StateFlow<List<Bookmark>> = container.library.bookmarks
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val swapDrawerSides: Boolean get() = settings.value.swapDrawerSides
+
     val tabs = mutableStateListOf<BrowserTab>()
     var activeTabId by mutableStateOf(0L)
         private set
@@ -93,7 +100,6 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
     var omniboxText by mutableStateOf("")
     var omniboxFocused by mutableStateOf(false)
     var suggestions by mutableStateOf<List<Suggestion>>(emptyList())
-    var isTabSwitcherOpen by mutableStateOf(false)
     var contextMenu by mutableStateOf<LinkContextMenu?>(null)
     val detectedMedia = mutableStateListOf<SniffedMedia>()
     var showMediaSheet by mutableStateOf(false)
@@ -633,12 +639,22 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
         val old = tabs.toList()
         tabs.clear()
         old.forEach { tab -> tab.webView.post { runCatching { tab.webView.destroy() } } }
-        isTabSwitcherOpen = false
         newTab(incognito = settings.value.incognitoDefault)
     }
 
-    fun toggleTabSwitcher(open: Boolean = !isTabSwitcherOpen) {
-        isTabSwitcherOpen = open
+    fun closeOtherTabs(id: Long) {
+        val keep = tabs.firstOrNull { it.id == id } ?: return
+        val removed = tabs.filter { it.id != id }
+        tabs.retainAll(listOf(keep))
+        removed.forEach { tab -> tab.webView.post { runCatching { tab.webView.destroy() } } }
+        if (activeTabId != id) selectTab(id)
+    }
+
+    fun deleteBookmark(bookmark: Bookmark) {
+        viewModelScope.launch {
+            container.library.deleteBookmark(bookmark)
+            message = "Bookmark deleted"
+        }
     }
 
     fun onOmniboxChange(text: String) {

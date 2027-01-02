@@ -31,6 +31,7 @@ object SettingsKeys {
     val theme = stringPreferencesKey("theme")
     val accentColor = longPreferencesKey("accent_color")
     val translateNever = stringPreferencesKey("translate_never")
+    val swapDrawerSides = booleanPreferencesKey("swap_drawer_sides")
 }
 
 class SettingsRepository(private val context: Context) {
@@ -56,7 +57,8 @@ class SettingsRepository(private val context: Context) {
                 ?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } }
                 ?: ThemeMode.SYSTEM,
             accentColor = prefs[SettingsKeys.accentColor] ?: DEFAULT_ACCENT,
-            translateNever = prefs[SettingsKeys.translateNever] ?: ""
+            translateNever = prefs[SettingsKeys.translateNever] ?: "",
+            swapDrawerSides = prefs[SettingsKeys.swapDrawerSides] ?: false
         )
     }
 

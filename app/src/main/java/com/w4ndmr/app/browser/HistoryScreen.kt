@@ -19,7 +19,6 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -58,7 +57,6 @@ import kotlinx.coroutines.launch
 fun HistoryScreen(
     container: AppContainer,
     onOpenUrl: (String) -> Unit,
-    onOpenDrawer: () -> Unit,
     onBack: () -> Unit
 ) {
     val history by container.library.history.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -86,13 +84,8 @@ fun HistoryScreen(
             W4ndmrTopBar(
                 title = { Text("History") },
                 navigationIcon = {
-                    Row {
-                        IconButton(onClick = onOpenDrawer) {
-                            Icon(Icons.Default.Menu, contentDescription = "Menu")
-                        }
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                        }
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {

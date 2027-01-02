@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -68,7 +67,6 @@ import kotlinx.coroutines.launch
 fun BookmarksScreen(
     container: AppContainer,
     onOpenUrl: (String) -> Unit,
-    onOpenDrawer: () -> Unit,
     onBack: () -> Unit
 ) {
     val bookmarks by container.library.bookmarks.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -131,13 +129,8 @@ fun BookmarksScreen(
             W4ndmrTopBar(
                 title = { Text("Bookmarks") },
                 navigationIcon = {
-                    Row {
-                        IconButton(onClick = onOpenDrawer) {
-                            Icon(Icons.Default.Menu, contentDescription = "Menu")
-                        }
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                        }
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {

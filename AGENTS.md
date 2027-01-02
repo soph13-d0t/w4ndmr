@@ -28,6 +28,10 @@
 - Feature packages under `com.w4ndmr.app` (`browser`, `downloader`, `files`,
   `settings`, `ui/downloads`, `data/*`, `stubs`, `util`).
 - Download state is a string constant set in `DownloadState`.
+- The browser has no app-level navigation drawer. Tabs and bookmarks open in
+  `browser/drawer/TwoPaneDrawer` (start and end panes over the page);
+  `DrawerController` holds the open target and lock state, and the
+  `swapDrawerSides` setting swaps which pane sits on which side.
 - Torrent and cloud-sync features are interfaces in `stubs/` with no-op implementations. HLS/DASH sniffing lives in `data/net/StreamProbe.kt` and `downloader/StreamDownloader.kt`.
 - No legacy storage permissions: use app-specific external storage and
   MediaStore.

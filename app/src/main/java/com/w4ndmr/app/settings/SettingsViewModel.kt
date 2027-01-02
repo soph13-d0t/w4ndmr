@@ -32,6 +32,10 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
         repository.put(SettingsKeys.desktopMode, value)
     }
 
+    fun setSwapDrawerSides(value: Boolean) = viewModelScope.launch {
+        repository.put(SettingsKeys.swapDrawerSides, value)
+    }
+
     fun setAdBlock(value: Boolean) = viewModelScope.launch {
         repository.put(SettingsKeys.adBlock, value)
     }

@@ -18,12 +18,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.DesktopWindows
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Folder
@@ -32,7 +34,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
@@ -83,7 +84,7 @@ import com.w4ndmr.app.ui.components.SettingSwitch
 fun SettingsScreen(
     vm: SettingsViewModel,
     adBlockRules: Int,
-    onOpenDrawer: () -> Unit,
+    onBack: () -> Unit,
     onOpenSiteSettings: () -> Unit = {},
     onOpenFilterSources: () -> Unit = {},
     onOpenBackup: () -> Unit = {},
@@ -98,8 +99,8 @@ fun SettingsScreen(
             W4ndmrTopBar(
                 title = { Text("Settings") },
                 navigationIcon = {
-                    IconButton(onClick = onOpenDrawer) {
-                        Icon(Icons.Default.Menu, contentDescription = "Menu")
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                     }
                 }
             )
@@ -178,6 +179,13 @@ fun SettingsScreen(
                     checked = settings.desktopMode,
                     onCheckedChange = vm::setDesktopMode,
                     icon = Icons.Default.DesktopWindows
+                )
+                SettingSwitch(
+                    title = "Swap tabs and bookmarks sides",
+                    subtitle = "Tabs drawer on the right, bookmarks on the left",
+                    checked = settings.swapDrawerSides,
+                    onCheckedChange = vm::setSwapDrawerSides,
+                    icon = Icons.Default.SwapHoriz
                 )
                 SettingSwitch(
                     title = "Ad and tracker blocking",

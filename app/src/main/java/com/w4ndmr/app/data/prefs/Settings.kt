@@ -35,5 +35,7 @@ data class AppSettings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val accentColor: Long = DEFAULT_ACCENT,
     /** Comma separated hosts the user asked never to translate. */
-    val translateNever: String = ""
+    val translateNever: String = "",
+    /** Puts the bookmarks pane on the start side and the tabs pane on the end side. */
+    val swapDrawerSides: Boolean = false
 )
