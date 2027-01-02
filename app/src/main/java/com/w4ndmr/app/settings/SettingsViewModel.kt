@@ -44,8 +44,20 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
         repository.put(SettingsKeys.incognitoDefault, value)
     }
 
-    fun setClearOnExit(value: Boolean) = viewModelScope.launch {
-        repository.put(SettingsKeys.clearOnExit, value)
+    fun setClearCacheOnExit(value: Boolean) = viewModelScope.launch {
+        repository.put(SettingsKeys.clearCacheOnExit, value)
+    }
+
+    fun setClearHistoryOnExit(value: Boolean) = viewModelScope.launch {
+        repository.put(SettingsKeys.clearHistoryOnExit, value)
+    }
+
+    fun setClearCookiesOnExit(value: Boolean) = viewModelScope.launch {
+        repository.put(SettingsKeys.clearCookiesOnExit, value)
+    }
+
+    fun setClearStorageOnExit(value: Boolean) = viewModelScope.launch {
+        repository.put(SettingsKeys.clearStorageOnExit, value)
     }
 
     fun setCaptureMedia(value: Boolean) = viewModelScope.launch {
@@ -58,6 +70,10 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
 
     fun setSegments(value: Int) = viewModelScope.launch {
         repository.put(SettingsKeys.segments, value)
+    }
+
+    fun setMaxRetries(value: Int) = viewModelScope.launch {
+        repository.put(SettingsKeys.maxRetries, value.coerceIn(0, 10))
     }
 
     fun setSpeedLimit(value: Int) = viewModelScope.launch {
@@ -74,6 +90,54 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
 
     fun setNotifications(value: Boolean) = viewModelScope.launch {
         repository.put(SettingsKeys.notifications, value)
+    }
+
+    fun setBatteryPauseBelowPercent(value: Int) = viewModelScope.launch {
+        repository.put(SettingsKeys.batteryPauseBelowPercent, value.coerceIn(0, 50))
+    }
+
+    fun setAcquireWakeLock(value: Boolean) = viewModelScope.launch {
+        repository.put(SettingsKeys.acquireWakeLock, value)
+    }
+
+    fun setKeepWifiLock(value: Boolean) = viewModelScope.launch {
+        repository.put(SettingsKeys.keepWifiLock, value)
+    }
+
+    fun setConnectionTimeoutSeconds(value: Int) = viewModelScope.launch {
+        repository.put(SettingsKeys.connectionTimeoutSeconds, value.coerceIn(5, 120))
+    }
+
+    fun setRemoveFinishedFromList(value: Boolean) = viewModelScope.launch {
+        repository.put(SettingsKeys.removeFinishedFromList, value)
+    }
+
+    fun setRemoveLinksAfterDays(value: Int) = viewModelScope.launch {
+        repository.put(SettingsKeys.removeLinksAfterDays, value.coerceIn(0, 365))
+    }
+
+    fun setQuietNotificationsWhenScreenOff(value: Boolean) = viewModelScope.launch {
+        repository.put(SettingsKeys.quietNotificationsWhenScreenOff, value)
+    }
+
+    fun setHideNotificationsOnLockScreen(value: Boolean) = viewModelScope.launch {
+        repository.put(SettingsKeys.hideNotificationsOnLockScreen, value)
+    }
+
+    fun setVibrateOnDownloadEvents(value: Boolean) = viewModelScope.launch {
+        repository.put(SettingsKeys.vibrateOnDownloadEvents, value)
+    }
+
+    fun setBlockThirdPartyCookies(value: Boolean) = viewModelScope.launch {
+        repository.put(SettingsKeys.blockThirdPartyCookies, value)
+    }
+
+    fun setWebViewDarkMode(value: Boolean) = viewModelScope.launch {
+        repository.put(SettingsKeys.webViewDarkMode, value)
+    }
+
+    fun setForceZoom(value: Boolean) = viewModelScope.launch {
+        repository.put(SettingsKeys.forceZoom, value)
     }
 
     fun setTheme(value: ThemeMode) = viewModelScope.launch {

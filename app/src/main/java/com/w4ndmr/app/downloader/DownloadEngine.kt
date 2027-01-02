@@ -1,10 +1,15 @@
 package com.w4ndmr.app.downloader
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.BatteryManager
+import androidx.core.content.ContextCompat
 import com.w4ndmr.app.data.db.DownloadDao
 import com.w4ndmr.app.data.db.DownloadSegment
 import com.w4ndmr.app.data.db.DownloadState
@@ -53,6 +58,7 @@ import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLongArray
 import kotlin.coroutines.coroutineContext
 import kotlin.math.min
@@ -74,15 +80,25 @@ class DownloadEngine(
     @Volatile
     private var settings = AppSettings()
 
+    @Volatile
+    private var httpClient: OkHttpClient = client
+
+    @Volatile
+    private var httpTimeoutSeconds = 0
+
     init {
         scope.launch {
             settingsRepository.settings.collect { current ->
                 settings = current
                 speedLimiter.limitBytesPerSec = current.speedLimitKbps * 1024L
+                applyConnectionTimeout(current.connectionTimeoutSeconds)
+                pump()
             }
         }
         scope.launch { recoverInterrupted() }
+        scope.launch { pruneExpiredLinks() }
         registerNetworkCallback()
+        registerBatteryCallback()
     }
 
     private suspend fun recoverInterrupted() {
@@ -140,6 +156,72 @@ class DownloadEngine(
         }
     }
 
+    private fun applyConnectionTimeout(seconds: Int) {
+        val normalized = seconds.coerceIn(MIN_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS)
+        if (normalized == httpTimeoutSeconds) return
+        httpTimeoutSeconds = normalized
+        httpClient = client.newBuilder()
+            .connectTimeout(normalized.toLong(), TimeUnit.SECONDS)
+            .build()
+    }
+
+    private fun registerBatteryCallback() {
+        runCatching {
+            ContextCompat.registerReceiver(
+                context,
+                object : BroadcastReceiver() {
+                    override fun onReceive(receiverContext: Context?, intent: Intent?) {
+                        pump()
+                    }
+                },
+                IntentFilter().apply {
+                    addAction(Intent.ACTION_BATTERY_CHANGED)
+                    addAction(Intent.ACTION_POWER_CONNECTED)
+                    addAction(Intent.ACTION_POWER_DISCONNECTED)
+                },
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+        }
+    }
+
+    private fun batteryState(): BatteryState {
+        val status = runCatching {
+            context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        }.getOrNull() ?: return BatteryState.UNKNOWN
+        val level = status.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = status.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+        val percent = if (level >= 0 && scale > 0) level * 100 / scale else -1
+        val plug = status.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+        val charging = plug == BatteryManager.BATTERY_STATUS_CHARGING ||
+            plug == BatteryManager.BATTERY_STATUS_FULL
+        return BatteryState(percent, charging)
+    }
+
+    private data class BatteryState(val percent: Int, val charging: Boolean) {
+        companion object {
+            val UNKNOWN = BatteryState(-1, false)
+        }
+    }
+
+    suspend fun pruneExpiredLinks(): Int = withContext(Dispatchers.IO) {
+        val days = settingsRepository.settings.first().removeLinksAfterDays
+        if (days <= 0) return@withContext 0
+        val expired = DownloadAutomationPolicy.expiredLinkIds(downloadDao.all(), System.currentTimeMillis(), days)
+        expired.forEach { id ->
+            segmentDao.deleteForTask(id)
+            downloadDao.deleteById(id)
+        }
+        expired.size
+    }
+
+    /** Drops a finished list row and keeps the published file. */
+    suspend fun dropFinishedLink(id: Long) = withContext(Dispatchers.IO) {
+        val task = downloadDao.get(id) ?: return@withContext
+        if (!DownloadAutomationPolicy.shouldDropAfterCompletion(task.state, true)) return@withContext
+        segmentDao.deleteForTask(id)
+        downloadDao.deleteById(id)
+    }
+
     suspend fun enqueue(spec: DownloadSpec): Long = withContext(Dispatchers.IO) {
         val requestUrl = spec.url.toHttpUrlOrNull()
             ?: throw PolicyViolationException("Invalid download URL")
@@ -149,7 +231,7 @@ class DownloadEngine(
         val probe = if (isStream) {
             ProbeResult(spec.url, spec.totalBytes ?: -1L, false, spec.mimeType, spec.fileName, spec.url)
         } else {
-            runCatching { MediaProbe.probe(client, spec) }.getOrElse { error ->
+            runCatching { MediaProbe.probe(httpClient, spec) }.getOrElse { error ->
                 if (error is PolicyViolationException) throw error
                 ProbeResult(spec.url, -1L, false, spec.mimeType, spec.fileName, spec.url)
             }
@@ -235,7 +317,7 @@ class DownloadEngine(
                 if (error is ResourceChangedException || error is StorageException) resetForRestart(task)
                 val attempt = (downloadDao.get(task.id)?.retryCount ?: task.retryCount) + 1
                 downloadDao.updateRetryCount(task.id, attempt)
-                val shouldRetry = DownloadRetryPolicy.canRetryTask(error, attempt) &&
+                val shouldRetry = DownloadRetryPolicy.canRetryTask(error, attempt, settings.maxRetries) &&
                     downloadDao.get(task.id)?.state == DownloadState.RUNNING
                 if (shouldRetry) {
                     downloadDao.setState(task.id, DownloadState.QUEUED, error.message)
@@ -263,7 +345,7 @@ class DownloadEngine(
 
     private suspend fun runTask(task: DownloadTask) {
         if (StreamType.from(task.streamType) != StreamType.FILE) {
-            StreamDownloader(context, client, downloadDao, speedLimiter, { settings }, secrets).download(task)
+            StreamDownloader(context, httpClient, downloadDao, speedLimiter, { settings }, secrets).download(task)
             return
         }
         val segments = segmentDao.getForTask(task.id)
@@ -291,7 +373,7 @@ class DownloadEngine(
             resumeValidator(task)?.let { builder.header("If-Range", it) }
         }
 
-        client.newCall(builder.build()).execute().use { response ->
+        httpClient.newCall(builder.build()).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
             if (start > 0 && response.code != 206) {
                 throw ResourceChangedException("Server ignored the resume range")
@@ -382,7 +464,7 @@ class DownloadEngine(
                 throw cancelled
             } catch (error: Exception) {
                 val nextAttempt = attempt + 1
-                if (!DownloadRetryPolicy.canRetryPiece(error, nextAttempt)) throw error
+                if (!DownloadRetryPolicy.canRetryPiece(error, nextAttempt, settings.maxRetries)) throw error
                 attempt = nextAttempt
                 delay(DownloadRetryPolicy.pieceDelayMillis(attempt))
             }
@@ -416,7 +498,7 @@ class DownloadEngine(
         builder.header("Range", "bytes=$rangeStart-$rangeEnd")
         if (already > 0L) resumeValidator(task)?.let { builder.header("If-Range", it) }
 
-        client.newCall(builder.build()).execute().use { response ->
+        httpClient.newCall(builder.build()).execute().use { response ->
             if (response.code != 206) throw ResourceChangedException("Server ignored the range request")
             validateContentRange(
                 response,
@@ -618,6 +700,16 @@ class DownloadEngine(
 
     private fun canStartNow(task: DownloadTask): Boolean {
         val current = settings
+        if (!networkAllows(current, task)) return false
+        val battery = batteryState()
+        return !DownloadPowerPolicy.shouldHoldForBattery(
+            battery.percent,
+            battery.charging,
+            current.batteryPauseBelowPercent
+        )
+    }
+
+    private fun networkAllows(current: AppSettings, task: DownloadTask): Boolean {
         if (!current.wifiOnly && !task.wifiOnly) return true
         return runCatching {
             val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -717,5 +809,7 @@ class DownloadEngine(
         private const val BUFFER_SIZE = 64 * 1024
         private const val MIN_MULTI_PART_BYTES = 512L * 1024
         private const val MAX_SEGMENTS = 16
+        private const val MIN_TIMEOUT_SECONDS = 5
+        private const val MAX_TIMEOUT_SECONDS = 120
     }
 }

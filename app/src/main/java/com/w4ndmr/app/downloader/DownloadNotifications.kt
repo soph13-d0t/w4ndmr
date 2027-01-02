@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -17,6 +18,7 @@ import com.w4ndmr.app.MainActivity
 import com.w4ndmr.app.R
 import com.w4ndmr.app.data.db.DownloadState
 import com.w4ndmr.app.data.db.DownloadTask
+import com.w4ndmr.app.data.prefs.AppSettings
 import com.w4ndmr.app.util.formatBytes
 import com.w4ndmr.app.util.formatEta
 import com.w4ndmr.app.util.formatSpeed
@@ -62,7 +64,7 @@ class DownloadNotifications(private val context: Context) {
         )
     }
 
-    fun buildSummary(activeCount: Int): Notification =
+    fun buildSummary(activeCount: Int, settings: AppSettings = AppSettings()): Notification =
         NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_download)
             .setContentTitle("w4ndmr")
@@ -73,17 +75,19 @@ class DownloadNotifications(private val context: Context) {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOnlyAlertOnce(true)
             .setOngoing(true)
+            .setVisibility(visibility(settings))
             .setGroup(GROUP_KEY)
             .setGroupSummary(true)
             .build()
 
-    fun buildTask(task: DownloadTask): Notification {
+    fun buildTask(task: DownloadTask, settings: AppSettings = AppSettings()): Notification {
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_download)
             .setContentTitle(task.fileName)
             .setContentIntent(contentIntent())
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOnlyAlertOnce(true)
+            .setVisibility(visibility(settings))
             .setGroup(GROUP_KEY)
 
         when (task.state) {
@@ -140,16 +144,41 @@ class DownloadNotifications(private val context: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    fun postSummary(activeCount: Int) {
+    fun postSummary(activeCount: Int, settings: AppSettings) {
         if (!canNotify()) return
-        runCatching { manager.notify(SUMMARY_ID, buildSummary(activeCount)) }
+        runCatching { manager.notify(SUMMARY_ID, buildSummary(activeCount, settings)) }
     }
 
     @SuppressLint("MissingPermission")
-    fun postTask(task: DownloadTask) {
+    fun postTask(task: DownloadTask, settings: AppSettings) {
         if (!canNotify()) return
-        runCatching { manager.notify(task.id.toInt(), buildTask(task)) }
+        if (task.state == DownloadState.CANCELED) {
+            cancel(task.id)
+            return
+        }
+        val visible = NotificationPolicy.shouldPostTask(
+            task.state,
+            settings.notifications,
+            isScreenOn(),
+            settings.quietNotificationsWhenScreenOff
+        )
+        if (!visible) {
+            cancel(task.id)
+            return
+        }
+        runCatching { manager.notify(task.id.toInt(), buildTask(task, settings)) }
     }
+
+    private fun isScreenOn(): Boolean =
+        runCatching {
+            (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
+        }.getOrDefault(true)
+
+    private fun visibility(settings: AppSettings): Int =
+        when (NotificationPolicy.lockScreenVisibility(settings.hideNotificationsOnLockScreen)) {
+            NotificationPolicy.LockScreenVisibility.SECRET -> NotificationCompat.VISIBILITY_SECRET
+            NotificationPolicy.LockScreenVisibility.PRIVATE -> NotificationCompat.VISIBILITY_PRIVATE
+        }
 
     fun cancel(taskId: Long) {
         runCatching { manager.cancel(taskId.toInt()) }

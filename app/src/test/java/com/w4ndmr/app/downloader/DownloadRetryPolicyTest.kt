@@ -25,6 +25,23 @@ class DownloadRetryPolicyTest {
     }
 
     @Test
+    fun configuredRetryLimitOverridesTheDefault() {
+        assertTrue(DownloadRetryPolicy.canRetryTask(IOException("timeout"), 1, maxRetries = 6))
+        assertTrue(DownloadRetryPolicy.canRetryTask(IOException("timeout"), 6, maxRetries = 6))
+        assertFalse(DownloadRetryPolicy.canRetryTask(IOException("timeout"), 7, maxRetries = 6))
+        assertFalse(DownloadRetryPolicy.canRetryTask(IOException("timeout"), 1, maxRetries = 0))
+        assertFalse(DownloadRetryPolicy.canRetryPiece(IOException("reset"), 1, maxRetries = 0))
+        assertTrue(DownloadRetryPolicy.canRetryPiece(IOException("reset"), 10, maxRetries = 10))
+        assertFalse(DownloadRetryPolicy.canRetryPiece(IOException("reset"), 11, maxRetries = 10))
+    }
+
+    @Test
+    fun retryLimitIsCapped() {
+        assertFalse(DownloadRetryPolicy.canRetryTask(IOException("timeout"), 11, maxRetries = 99))
+        assertTrue(DownloadRetryPolicy.canRetryTask(IOException("timeout"), 10, maxRetries = 99))
+    }
+
+    @Test
     fun backoffGrowsAndCaps() {
         assertTrue(DownloadRetryPolicy.taskDelayMillis(1) < DownloadRetryPolicy.taskDelayMillis(2))
         assertTrue(DownloadRetryPolicy.taskDelayMillis(10) <= 30_000L)

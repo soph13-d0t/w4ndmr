@@ -5,8 +5,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.webkit.CookieManager
-import android.webkit.WebStorage
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,6 +15,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.w4ndmr.app.browser.BrowserViewModel
+import com.w4ndmr.app.browser.ExitCleanup
 import com.w4ndmr.app.data.net.WebUrlPolicy
 import com.w4ndmr.app.data.prefs.AppSettings
 import com.w4ndmr.app.files.FilesViewModel
@@ -102,12 +101,15 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        if (isFinishing && latestSettings.clearOnExit) {
-            browserVm.clearBrowsingData()
-            CookieManager.getInstance().removeAllCookies(null)
-            WebStorage.getInstance().deleteAllData()
-            val app = application as W4ndmrApp
-            app.appScope.launch { container.library.clearHistory(null) }
+        if (isFinishing) {
+            val targets = ExitCleanup.targets(latestSettings)
+            if (targets.isNotEmpty()) {
+                browserVm.clearBrowsingData(targets)
+                if (ExitCleanup.Target.HISTORY in targets) {
+                    val app = application as W4ndmrApp
+                    app.appScope.launch { container.library.clearHistory(null) }
+                }
+            }
         }
         super.onDestroy()
     }

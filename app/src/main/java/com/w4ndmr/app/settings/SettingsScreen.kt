@@ -19,8 +19,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoDelete
 import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.BatterySaver
 import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material.icons.filled.WifiTethering
+import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.ColorLens
@@ -37,6 +45,7 @@ import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Speed
@@ -93,6 +102,8 @@ fun SettingsScreen(
     val settings by vm.settings.collectAsStateWithLifecycle()
     var showHomepage by remember { mutableStateOf(false) }
     var showSubdir by remember { mutableStateOf(false) }
+    var showTimeout by remember { mutableStateOf(false) }
+    var showRetention by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -132,6 +143,15 @@ fun SettingsScreen(
                     icon = Icons.Default.Layers
                 )
                 SettingSlider(
+                    title = "Retries per download",
+                    valueLabel = if (settings.maxRetries == 0) "None" else "${settings.maxRetries}",
+                    value = settings.maxRetries.toFloat(),
+                    valueRange = 0f..10f,
+                    steps = 9,
+                    onValueChange = { vm.setMaxRetries(it.toInt()) },
+                    icon = Icons.Default.Refresh
+                )
+                SettingSlider(
                     title = "Speed limit",
                     valueLabel = if (settings.speedLimitKbps == 0) "Unlimited" else "${settings.speedLimitKbps} KB/s",
                     value = settings.speedLimitKbps.toFloat(),
@@ -147,6 +167,65 @@ fun SettingsScreen(
                     onCheckedChange = vm::setWifiOnly,
                     icon = Icons.Default.Wifi
                 )
+                SettingSlider(
+                    title = "Pause on low battery",
+                    valueLabel = if (settings.batteryPauseBelowPercent == 0) {
+                        "Off"
+                    } else {
+                        "\u2264 ${settings.batteryPauseBelowPercent}%"
+                    },
+                    value = settings.batteryPauseBelowPercent.toFloat(),
+                    valueRange = 0f..50f,
+                    steps = 9,
+                    onValueChange = { vm.setBatteryPauseBelowPercent(it.toInt()) },
+                    icon = Icons.Default.BatterySaver
+                )
+                SettingSwitch(
+                    title = "Keep device awake",
+                    subtitle = "Hold a partial wake lock while downloads run",
+                    checked = settings.acquireWakeLock,
+                    onCheckedChange = vm::setAcquireWakeLock,
+                    icon = Icons.Default.Lock
+                )
+                SettingSwitch(
+                    title = "Keep Wi-Fi awake",
+                    subtitle = "Hold a high-performance Wi-Fi lock while downloads run",
+                    checked = settings.keepWifiLock,
+                    onCheckedChange = vm::setKeepWifiLock,
+                    icon = Icons.Default.WifiTethering
+                )
+                SettingRow(
+                    title = "Connection timeout",
+                    value = "${settings.connectionTimeoutSeconds}s",
+                    icon = Icons.Default.Timer,
+                    onClick = { showTimeout = true }
+                )
+                SettingSwitch(
+                    title = "Remove finished from list",
+                    subtitle = "Keep the file, drop the list row once it completes",
+                    checked = settings.removeFinishedFromList,
+                    onCheckedChange = vm::setRemoveFinishedFromList,
+                    icon = Icons.Default.AutoDelete
+                )
+                SettingRow(
+                    title = "Remove links after",
+                    value = if (settings.removeLinksAfterDays == 0) {
+                        "Never"
+                    } else {
+                        "${settings.removeLinksAfterDays} days"
+                    },
+                    icon = Icons.Default.DeleteSweep,
+                    onClick = { showRetention = true }
+                )
+                SettingRow(
+                    title = "Default folder",
+                    value = settings.downloadSubdir.ifBlank { "w4ndmr (default)" },
+                    icon = Icons.Default.Folder,
+                    onClick = { showSubdir = true }
+                )
+            }
+
+            SectionCard("Notifications") {
                 SettingSwitch(
                     title = "Notifications",
                     subtitle = "Show progress notifications",
@@ -154,11 +233,26 @@ fun SettingsScreen(
                     onCheckedChange = vm::setNotifications,
                     icon = Icons.Default.Notifications
                 )
-                SettingRow(
-                    title = "Default folder",
-                    value = settings.downloadSubdir.ifBlank { "w4ndmr (default)" },
-                    icon = Icons.Default.Folder,
-                    onClick = { showSubdir = true }
+                SettingSwitch(
+                    title = "Quiet while screen is off",
+                    subtitle = "Suppress running and queued progress rows when the screen is off",
+                    checked = settings.quietNotificationsWhenScreenOff,
+                    onCheckedChange = vm::setQuietNotificationsWhenScreenOff,
+                    icon = Icons.Default.VisibilityOff
+                )
+                SettingSwitch(
+                    title = "Hide on lock screen",
+                    subtitle = "Keep download notifications out of the lock screen",
+                    checked = settings.hideNotificationsOnLockScreen,
+                    onCheckedChange = vm::setHideNotificationsOnLockScreen,
+                    icon = Icons.Default.Lock
+                )
+                SettingSwitch(
+                    title = "Vibrate when a download finishes",
+                    subtitle = "Short vibration on completion and failure",
+                    checked = settings.vibrateOnDownloadEvents,
+                    onCheckedChange = vm::setVibrateOnDownloadEvents,
+                    icon = Icons.Default.Vibration
                 )
             }
 
@@ -233,10 +327,52 @@ fun SettingsScreen(
                     onClick = onOpenSiteSettings
                 )
                 SettingSwitch(
-                    title = "Clear data on exit",
-                    subtitle = "Clear history and web storage when the app closes",
-                    checked = settings.clearOnExit,
-                    onCheckedChange = vm::setClearOnExit,
+                    title = "Block third-party cookies",
+                    subtitle = "Only the visited site may set cookies",
+                    checked = settings.blockThirdPartyCookies,
+                    onCheckedChange = vm::setBlockThirdPartyCookies,
+                    icon = Icons.Default.Block
+                )
+                SettingSwitch(
+                    title = "Dark mode in pages",
+                    subtitle = "Ask WebView to darken pages that have no dark theme",
+                    checked = settings.webViewDarkMode,
+                    onCheckedChange = vm::setWebViewDarkMode,
+                    icon = Icons.Default.DarkMode
+                )
+                SettingSwitch(
+                    title = "Force zoom on pages",
+                    subtitle = "Keep pages pinch-zoomable when they pin their viewport",
+                    checked = settings.forceZoom,
+                    onCheckedChange = vm::setForceZoom,
+                    icon = Icons.Default.ZoomIn
+                )
+                SettingSwitch(
+                    title = "Clear cache on exit",
+                    subtitle = "Drop the web cache when the app closes",
+                    checked = settings.clearCacheOnExit,
+                    onCheckedChange = vm::setClearCacheOnExit,
+                    icon = Icons.Default.DeleteSweep
+                )
+                SettingSwitch(
+                    title = "Clear history on exit",
+                    subtitle = "Drop browsing history when the app closes",
+                    checked = settings.clearHistoryOnExit,
+                    onCheckedChange = vm::setClearHistoryOnExit,
+                    icon = Icons.Default.DeleteSweep
+                )
+                SettingSwitch(
+                    title = "Clear cookies on exit",
+                    subtitle = "Drop persisted cookies when the app closes",
+                    checked = settings.clearCookiesOnExit,
+                    onCheckedChange = vm::setClearCookiesOnExit,
+                    icon = Icons.Default.DeleteSweep
+                )
+                SettingSwitch(
+                    title = "Clear site storage on exit",
+                    subtitle = "Drop local and session storage when the app closes",
+                    checked = settings.clearStorageOnExit,
+                    onCheckedChange = vm::setClearStorageOnExit,
                     icon = Icons.Default.DeleteSweep
                 )
             }
@@ -290,6 +426,65 @@ fun SettingsScreen(
             }
         )
     }
+
+    if (showTimeout) {
+        NumberInputDialog(
+            title = "Connection timeout (seconds)",
+            initial = settings.connectionTimeoutSeconds.toString(),
+            range = 5..120,
+            onDismiss = { showTimeout = false },
+            onConfirm = {
+                vm.setConnectionTimeoutSeconds(it)
+                showTimeout = false
+            }
+        )
+    }
+
+    if (showRetention) {
+        NumberInputDialog(
+            title = "Remove links after (days, 0 = never)",
+            initial = settings.removeLinksAfterDays.toString(),
+            range = 0..365,
+            onDismiss = { showRetention = false },
+            onConfirm = {
+                vm.setRemoveLinksAfterDays(it)
+                showRetention = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun NumberInputDialog(
+    title: String,
+    initial: String,
+    range: IntRange,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit
+) {
+    var value by remember { mutableStateOf(initial) }
+    val parsed = value.trim().toIntOrNull()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = value,
+                onValueChange = { value = it.filter(Char::isDigit) },
+                singleLine = true,
+                label = { Text("${range.first}-${range.last}") }
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { parsed?.let(onConfirm) },
+                enabled = parsed != null && parsed in range
+            ) { Text("Save") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }
 
 @Composable

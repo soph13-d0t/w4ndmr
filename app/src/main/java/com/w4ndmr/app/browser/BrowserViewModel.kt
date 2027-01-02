@@ -117,6 +117,9 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
         private set
     var adBlockEnabled by mutableStateOf(true)
         private set
+    private var forceZoomEnabled by mutableStateOf(false)
+    private var darkModeInPages by mutableStateOf(false)
+    private var thirdPartyCookiesBlocked by mutableStateOf(true)
     var siteSettingsDialog by mutableStateOf<SiteSettingsState?>(null)
     private var ruleIndex: Map<String, SiteSetting> = emptyMap()
     private var userScripts: List<UserScript> = emptyList()
@@ -138,13 +141,22 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
         desktopMode = settings.value.desktopMode
         captureMedia = settings.value.captureMedia
         adBlockEnabled = settings.value.adBlock
+        forceZoomEnabled = settings.value.forceZoom
+        darkModeInPages = settings.value.webViewDarkMode
+        thirdPartyCookiesBlocked = settings.value.blockThirdPartyCookies
         container.adBlocker.enabled = settings.value.adBlock
         viewModelScope.launch {
             settings.collect { current ->
                 val uaChanged = current.desktopMode != desktopMode
+                val displayChanged = current.forceZoom != forceZoomEnabled ||
+                    current.webViewDarkMode != darkModeInPages ||
+                    current.blockThirdPartyCookies != thirdPartyCookiesBlocked
                 desktopMode = current.desktopMode
                 captureMedia = current.captureMedia
                 adBlockEnabled = current.adBlock
+                forceZoomEnabled = current.forceZoom
+                darkModeInPages = current.webViewDarkMode
+                thirdPartyCookiesBlocked = current.blockThirdPartyCookies
                 if (!captureMedia) {
                     detectedMedia.clear()
                     showMediaSheet = false
@@ -152,6 +164,9 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
                 container.adBlocker.enabled = current.adBlock
                 if (uaChanged) {
                     tabs.forEach { tab -> applyUserAgent(tab, effectiveFor(tab.url.value)) }
+                }
+                if (displayChanged) {
+                    tabs.forEach { tab -> applyDisplaySettings(tab.webView, current) }
                 }
             }
         }
@@ -201,11 +216,6 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
             allowFileAccessFromFileURLs = false
             allowUniversalAccessFromFileURLs = false
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            loadWithOverviewMode = true
-            useWideViewPort = true
-            builtInZoomControls = true
-            displayZoomControls = false
-            setSupportZoom(true)
             mediaPlaybackRequiresUserGesture = false
             javaScriptCanOpenWindowsAutomatically = false
             setSupportMultipleWindows(false)
@@ -215,7 +225,7 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) {
             WebSettingsCompat.setSafeBrowsingEnabled(webView.settings, true)
         }
-        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false)
+        applyDisplaySettings(webView, settings.value)
         webView.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             runCatching {
@@ -800,6 +810,37 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
         }
     }
 
+    private fun applyDisplaySettings(webView: WebView, current: AppSettings) {
+        val zoom = BrowserDisplayPolicy.zoom(current.forceZoom)
+        webView.settings.apply {
+            useWideViewPort = zoom.useWideViewPort
+            loadWithOverviewMode = zoom.loadWithOverviewMode
+            setSupportZoom(zoom.supportZoom)
+            builtInZoomControls = zoom.builtInZoomControls
+            displayZoomControls = false
+        }
+        CookieManager.getInstance().setAcceptThirdPartyCookies(
+            webView,
+            BrowserDisplayPolicy.acceptThirdPartyCookies(current.blockThirdPartyCookies)
+        )
+        applyPageDarkMode(webView.settings, current.webViewDarkMode)
+    }
+
+    private fun applyPageDarkMode(webSettings: WebSettings, enabled: Boolean) {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+            runCatching { WebSettingsCompat.setAlgorithmicDarkeningAllowed(webSettings, enabled) }
+            return
+        }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK)) {
+            runCatching {
+                WebSettingsCompat.setForceDark(
+                    webSettings,
+                    if (enabled) WebSettingsCompat.FORCE_DARK_ON else WebSettingsCompat.FORCE_DARK_OFF
+                )
+            }
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private fun applySiteSettings(tab: BrowserTab, url: String) {
         val effective = effectiveFor(url)
@@ -1330,19 +1371,24 @@ class BrowserViewModel(app: Application, private val container: AppContainer) : 
         jsDialog = null
     }
 
-    fun clearBrowsingData() {
+    fun clearBrowsingData(targets: Set<ExitCleanup.Target>) {
+        if (targets.isEmpty()) return
         tabs.forEach { tab ->
             runCatching {
-                tab.webView.clearCache(true)
-                tab.webView.clearHistory()
-                tab.webView.clearFormData()
+                if (ExitCleanup.Target.CACHE in targets) tab.webView.clearCache(true)
+                if (ExitCleanup.Target.HISTORY in targets) tab.webView.clearHistory()
+                if (ExitCleanup.Target.STORAGE in targets) tab.webView.clearFormData()
             }
         }
-        runCatching {
-            CookieManager.getInstance().removeAllCookies(null)
-            CookieManager.getInstance().flush()
+        if (ExitCleanup.Target.COOKIES in targets) {
+            runCatching {
+                CookieManager.getInstance().removeAllCookies(null)
+                CookieManager.getInstance().flush()
+            }
         }
-        runCatching { WebStorage.getInstance().deleteAllData() }
+        if (ExitCleanup.Target.STORAGE in targets) {
+            runCatching { WebStorage.getInstance().deleteAllData() }
+        }
     }
 
     fun consumeMessage() {

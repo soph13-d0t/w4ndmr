@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+### Download power and automation
+
+- Hold new downloads while the battery is at or below a configurable threshold
+  (5-50%, off by default) and the device is not charging; the queue resumes when
+  the charger is connected or the level recovers.
+- Hold a partial wake lock while downloads run (on by default) and optionally a
+  high-performance Wi-Fi lock. Both are released when the queue goes idle.
+- Make the connection timeout configurable (5-120s, default 30s). Probes,
+  segmented transfers and stream downloads all use the derived client.
+- Make the retry count configurable (0-10, default 3) for both whole tasks and
+  individual segments.
+- Drop finished rows from the download list while keeping the published file,
+  and prune finished rows older than a retention window (0-365 days) on start.
+
+### Notifications
+
+- Suppress running and queued progress rows while the screen is off, keep
+  download notifications out of the lock screen, and vibrate on completion or
+  failure.
+
+### Privacy
+
+- Block third-party cookies by default, with a switch to allow them.
+- Darken pages that have no dark theme through WebView algorithmic darkening
+  (falls back to force dark on older WebView builds).
+- Force zoom on pages that pin their viewport.
+- Replace the single "clear data on exit" switch with independent cache,
+  history, cookie and site-storage switches. Existing installs inherit their
+  previous choice, and backups still read the legacy key.
+
 ### Rebrand
 
 - Rename the app from `on3dmr` to `w4ndmr`, including the application ID

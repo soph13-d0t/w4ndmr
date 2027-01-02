@@ -7,14 +7,15 @@ import java.io.IOException
 object DownloadRetryPolicy {
     const val MAX_TASK_RETRIES = 3
     const val MAX_PIECE_RETRIES = 3
+    const val MAX_RETRIES_CAP = 10
 
-    fun canRetryTask(error: Throwable, attempt: Int): Boolean =
-        attempt <= MAX_TASK_RETRIES &&
+    fun canRetryTask(error: Throwable, attempt: Int, maxRetries: Int = MAX_TASK_RETRIES): Boolean =
+        attempt <= maxRetries.coerceIn(0, MAX_RETRIES_CAP) &&
             ((error is IOException && error !is NonRetryableException) ||
                 error is ResourceChangedException)
 
-    fun canRetryPiece(error: Throwable, attempt: Int): Boolean =
-        attempt <= MAX_PIECE_RETRIES && error is IOException && error !is NonRetryableException
+    fun canRetryPiece(error: Throwable, attempt: Int, maxRetries: Int = MAX_PIECE_RETRIES): Boolean =
+        attempt <= maxRetries.coerceIn(0, MAX_RETRIES_CAP) && error is IOException && error !is NonRetryableException
 
     fun taskDelayMillis(attempt: Int): Long =
         (1000L shl (attempt - 1).coerceIn(0, 4)).coerceAtMost(30_000L)

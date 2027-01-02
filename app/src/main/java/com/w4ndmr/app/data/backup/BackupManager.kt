@@ -88,10 +88,14 @@ class BackupManager(
         KEY_DESKTOP_MODE to current.desktopMode.toString(),
         KEY_AD_BLOCK to current.adBlock.toString(),
         KEY_INCOGNITO to current.incognitoDefault.toString(),
-        KEY_CLEAR_ON_EXIT to current.clearOnExit.toString(),
+        KEY_CLEAR_CACHE_ON_EXIT to current.clearCacheOnExit.toString(),
+        KEY_CLEAR_HISTORY_ON_EXIT to current.clearHistoryOnExit.toString(),
+        KEY_CLEAR_COOKIES_ON_EXIT to current.clearCookiesOnExit.toString(),
+        KEY_CLEAR_STORAGE_ON_EXIT to current.clearStorageOnExit.toString(),
         KEY_CAPTURE_MEDIA to current.captureMedia.toString(),
         KEY_MAX_CONCURRENT to current.maxConcurrent.toString(),
         KEY_SEGMENTS to current.segments.toString(),
+        KEY_MAX_RETRIES to current.maxRetries.toString(),
         KEY_SPEED_LIMIT to current.speedLimitKbps.toString(),
         KEY_WIFI_ONLY to current.wifiOnly.toString(),
         KEY_SUBDIR to current.downloadSubdir,
@@ -121,8 +125,33 @@ class BackupManager(
             settings.put(SettingsKeys.incognitoDefault, it)
             applied = true
         }
-        values[KEY_CLEAR_ON_EXIT]?.toBooleanStrictOrNull()?.let {
-            settings.put(SettingsKeys.clearOnExit, it)
+        val legacyClearOnExit = values[KEY_CLEAR_ON_EXIT]?.toBooleanStrictOrNull()
+        values[KEY_CLEAR_CACHE_ON_EXIT]?.toBooleanStrictOrNull()?.let {
+            settings.put(SettingsKeys.clearCacheOnExit, it)
+            applied = true
+        } ?: legacyClearOnExit?.let {
+            settings.put(SettingsKeys.clearCacheOnExit, it)
+            applied = true
+        }
+        values[KEY_CLEAR_HISTORY_ON_EXIT]?.toBooleanStrictOrNull()?.let {
+            settings.put(SettingsKeys.clearHistoryOnExit, it)
+            applied = true
+        } ?: legacyClearOnExit?.let {
+            settings.put(SettingsKeys.clearHistoryOnExit, it)
+            applied = true
+        }
+        values[KEY_CLEAR_COOKIES_ON_EXIT]?.toBooleanStrictOrNull()?.let {
+            settings.put(SettingsKeys.clearCookiesOnExit, it)
+            applied = true
+        } ?: legacyClearOnExit?.let {
+            settings.put(SettingsKeys.clearCookiesOnExit, it)
+            applied = true
+        }
+        values[KEY_CLEAR_STORAGE_ON_EXIT]?.toBooleanStrictOrNull()?.let {
+            settings.put(SettingsKeys.clearStorageOnExit, it)
+            applied = true
+        } ?: legacyClearOnExit?.let {
+            settings.put(SettingsKeys.clearStorageOnExit, it)
             applied = true
         }
         values[KEY_CAPTURE_MEDIA]?.toBooleanStrictOrNull()?.let {
@@ -135,6 +164,10 @@ class BackupManager(
         }
         values[KEY_SEGMENTS]?.toIntOrNull()?.let {
             settings.put(SettingsKeys.segments, it.coerceIn(1, 16))
+            applied = true
+        }
+        values[KEY_MAX_RETRIES]?.toIntOrNull()?.let {
+            settings.put(SettingsKeys.maxRetries, it.coerceIn(0, 10))
             applied = true
         }
         values[KEY_SPEED_LIMIT]?.toIntOrNull()?.let {
@@ -169,9 +202,14 @@ class BackupManager(
         private const val KEY_AD_BLOCK = "adBlock"
         private const val KEY_INCOGNITO = "incognitoDefault"
         private const val KEY_CLEAR_ON_EXIT = "clearOnExit"
+        private const val KEY_CLEAR_CACHE_ON_EXIT = "clearCacheOnExit"
+        private const val KEY_CLEAR_HISTORY_ON_EXIT = "clearHistoryOnExit"
+        private const val KEY_CLEAR_COOKIES_ON_EXIT = "clearCookiesOnExit"
+        private const val KEY_CLEAR_STORAGE_ON_EXIT = "clearStorageOnExit"
         private const val KEY_CAPTURE_MEDIA = "captureMedia"
         private const val KEY_MAX_CONCURRENT = "maxConcurrent"
         private const val KEY_SEGMENTS = "segments"
+        private const val KEY_MAX_RETRIES = "maxRetries"
         private const val KEY_SPEED_LIMIT = "speedLimitKbps"
         private const val KEY_WIFI_ONLY = "wifiOnly"
         private const val KEY_SUBDIR = "downloadSubdir"

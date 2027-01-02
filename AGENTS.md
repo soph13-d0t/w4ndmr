@@ -44,6 +44,13 @@
   migration for any entity change. Current schema version: 5.
 - Retry decisions live in `downloader/DownloadRetryPolicy.kt`; file checksums
   live in `downloader/HashUtils.kt`.
+- Download power rules live in `downloader/DownloadPowerPolicy.kt` (battery
+  hold, wake/Wi-Fi locks), list automation in
+  `downloader/DownloadAutomationPolicy.kt`, and notification gating in
+  `downloader/NotificationPolicy.kt`.
+- Browser rendering and privacy toggles resolve through
+  `browser/BrowserDisplayPolicy.kt`; clear-on-exit targets come from
+  `browser/ExitCleanup.kt` and are applied in `MainActivity.onDestroy`.
 - Per-site overrides are resolved by `browser/SiteSettingsPolicy.kt` (rule
   matching, defaults) and stored through `browser/SiteSettingsRepository.kt`;
   reading mode extraction lives in `browser/ReadingModeExtractor.kt`.

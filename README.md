@@ -44,6 +44,10 @@ text tabs, and a "File(s) detected!" media dialog.
 - Reading mode: the page's HTML is extracted into an article (page chrome,
   navigation, scripts and short blocks dropped) and shown in a full-screen
   reader with A- / A+ font scaling and a word/paragraph count.
+- Privacy and rendering: third-party cookies are blocked by default, pages can
+  be darkened through WebView algorithmic darkening, and zoom can be forced on
+  pages that pin their viewport. Cache, history, cookies and site storage can
+  each be cleared on exit.
 - Per-site settings: JavaScript, image loading, desktop UA and ad blocking can
   be overridden per host from the browser menu. A rule covers its subdomains,
   subdomain rules refine their parent, and unset fields follow the browser
@@ -53,6 +57,14 @@ text tabs, and a "File(s) detected!" media dialog.
 - Foreground `DownloadService` (`dataSync`) with a queue and a summary
   notification plus per-task notifications that show progress, speed, ETA, and
   pause / resume / cancel actions.
+- Power rules: new work is held while the battery is at or below the configured
+  threshold and the device is not charging, then resumes when the charger is
+  plugged in or the level recovers. A partial wake lock and, optionally, a
+  high-performance Wi-Fi lock are held only while downloads are active.
+- Connection timeout is configurable (5-120s) and applied to probes, transfers
+  and stream downloads through a derived OkHttp client.
+- Automation: finished rows can be dropped from the list while keeping the
+  file, and finished rows older than a retention window are pruned on start.
 - Segmented downloads: a HEAD / `Range: bytes=0-0` probe detects
   `Content-Length` and `Accept-Ranges`; the file is split into up to N parts
   (default 8, configurable 1-16) using HTTP Range requests over OkHttp, then
@@ -124,11 +136,16 @@ text tabs, and a "File(s) detected!" media dialog.
 - Open with the system chooser, share, rename, delete, and create folders.
 
 ### Settings
-- Download: concurrent downloads, segments per download, speed limit, Wi-Fi
-  only, notifications, default subfolder.
+- Download: concurrent downloads, segments per download, retries per download,
+  speed limit, Wi-Fi only, low-battery pause threshold, wake and Wi-Fi locks,
+  connection timeout, remove finished rows from the list, remove links after N
+  days, and the default subfolder.
+- Notifications: progress notifications, quiet while the screen is off, hide on
+  the lock screen, and vibrate when a download finishes or fails.
 - Browser: search engine, homepage, desktop mode default, ad blocking,
-  capture audio/video (HLS/DASH sniffing), incognito default, clear data on
-  exit, and a Site settings screen for per-host overrides.
+  capture audio/video (HLS/DASH sniffing), incognito default, third-party
+  cookie blocking, in-page dark mode, forced zoom, per-target clear-on-exit,
+  and a Site settings screen for per-host overrides.
 - Appearance: system / light / dark theme.
 - About section with version and ABI information.
 
