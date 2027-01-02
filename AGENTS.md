@@ -31,6 +31,13 @@
 - Feature packages under `com.w4ndmr.app` (`browser`, `downloader`, `files`,
   `settings`, `ui/downloads`, `data/*`, `stubs`, `util`).
 - Download state is a string constant set in `DownloadState`.
+- `settings/SettingsScreen.kt` is only an index of five category
+  destinations. Each category has its own screen (`DownloadSettingsScreen`,
+  `NotificationSettingsScreen`, `BrowserSettingsScreen`,
+  `AppearanceSettingsScreen`, `AboutSettingsScreen`) built with `SettingsPage`
+  from `settings/SettingsComponents.kt`, which also holds the shared
+  `SettingRow`, `SettingNavRow`, `SearchEngineRow`, `ThemeRow`, `AccentRow`
+  and input dialogs.
 - The browser has no app-level navigation drawer. Tabs and bookmarks open in
   `browser/drawer/TwoPaneDrawer` (start and end panes over the page);
   `DrawerController` holds the open target and lock state, and the

@@ -15,8 +15,13 @@ import com.w4ndmr.app.browser.HistoryScreen
 import com.w4ndmr.app.data.prefs.AppSettings
 import com.w4ndmr.app.files.FilesScreen
 import com.w4ndmr.app.files.FilesViewModel
+import com.w4ndmr.app.settings.AboutSettingsScreen
+import com.w4ndmr.app.settings.AppearanceSettingsScreen
 import com.w4ndmr.app.settings.BackupScreen
+import com.w4ndmr.app.settings.BrowserSettingsScreen
+import com.w4ndmr.app.settings.DownloadSettingsScreen
 import com.w4ndmr.app.settings.FilterSourcesScreen
+import com.w4ndmr.app.settings.NotificationSettingsScreen
 import com.w4ndmr.app.settings.SettingsScreen
 import com.w4ndmr.app.settings.UserScriptsScreen
 import com.w4ndmr.app.settings.SiteSettingsScreen
@@ -29,6 +34,11 @@ object Routes {
     const val DOWNLOADS = "downloads"
     const val FILES = "files"
     const val SETTINGS = "settings"
+    const val SETTINGS_DOWNLOAD = "settings/download"
+    const val SETTINGS_NOTIFICATIONS = "settings/notifications"
+    const val SETTINGS_BROWSER = "settings/browser"
+    const val SETTINGS_APPEARANCE = "settings/appearance"
+    const val SETTINGS_ABOUT = "settings/about"
     const val BOOKMARKS = "bookmarks"
     const val HISTORY = "history"
     const val SITE_SETTINGS = "site_settings"
@@ -76,6 +86,28 @@ fun AppRoot(
             }
             composable(Routes.SETTINGS) {
                 SettingsScreen(
+                    onBack = { nav.popBackStack() },
+                    onOpenDownload = { nav.navigate(Routes.SETTINGS_DOWNLOAD) },
+                    onOpenNotifications = { nav.navigate(Routes.SETTINGS_NOTIFICATIONS) },
+                    onOpenBrowser = { nav.navigate(Routes.SETTINGS_BROWSER) },
+                    onOpenAppearance = { nav.navigate(Routes.SETTINGS_APPEARANCE) },
+                    onOpenAbout = { nav.navigate(Routes.SETTINGS_ABOUT) }
+                )
+            }
+            composable(Routes.SETTINGS_DOWNLOAD) {
+                DownloadSettingsScreen(
+                    vm = settingsVm,
+                    onBack = { nav.popBackStack() }
+                )
+            }
+            composable(Routes.SETTINGS_NOTIFICATIONS) {
+                NotificationSettingsScreen(
+                    vm = settingsVm,
+                    onBack = { nav.popBackStack() }
+                )
+            }
+            composable(Routes.SETTINGS_BROWSER) {
+                BrowserSettingsScreen(
                     vm = settingsVm,
                     adBlockRules = container.adBlocker.ruleCount,
                     onBack = { nav.popBackStack() },
@@ -84,6 +116,15 @@ fun AppRoot(
                     onOpenBackup = { nav.navigate(Routes.BACKUP) },
                     onOpenUserScripts = { nav.navigate(Routes.USER_SCRIPTS) }
                 )
+            }
+            composable(Routes.SETTINGS_APPEARANCE) {
+                AppearanceSettingsScreen(
+                    vm = settingsVm,
+                    onBack = { nav.popBackStack() }
+                )
+            }
+            composable(Routes.SETTINGS_ABOUT) {
+                AboutSettingsScreen(onBack = { nav.popBackStack() })
             }
             composable(Routes.USER_SCRIPTS) {
                 UserScriptsScreen(

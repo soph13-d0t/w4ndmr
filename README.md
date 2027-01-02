@@ -136,6 +136,9 @@ text tabs, and a "File(s) detected!" media dialog.
 - Open with the system chooser, share, rename, delete, and create folders.
 
 ### Settings
+Settings is a short index of five categories; each category opens on its own
+screen with a back arrow.
+
 - Download: concurrent downloads, segments per download, retries per download,
   speed limit, Wi-Fi only, low-battery pause threshold, wake and Wi-Fi locks,
   connection timeout, remove finished rows from the list, remove links after N

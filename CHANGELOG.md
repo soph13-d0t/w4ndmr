@@ -16,6 +16,14 @@
 - Drop finished rows from the download list while keeping the published file,
   and prune finished rows older than a retention window (0-365 days) on start.
 
+### Settings
+
+- Split the single scrolling Settings screen into a short index plus one screen
+  per category (Download, Notifications, Browser, Appearance, About). Each
+  category is a navigation destination with its own top bar and back arrow, and
+  the nested Filter lists, Backup & restore, User scripts and Site settings
+  screens return to the Browser category. Settings and defaults are unchanged.
+
 ### CI
 
 - Run the debug APK build and publish workflow on every push to `main` or
