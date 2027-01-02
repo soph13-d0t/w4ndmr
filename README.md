@@ -251,10 +251,24 @@ unzip -l app/build/outputs/apk/debug/app-debug.apk | grep 'lib/'
 # lib/arm64-v8a/... only
 ```
 
-## Manual APK release workflow
+## APK build and release workflow
 
-The repository includes `.github/workflows/publish-apk.yml`, which is triggered
-manually from **Actions → Build and publish APK → Run workflow**.
+The repository includes `.github/workflows/publish-apk.yml`. It runs on every
+push to `main` or `master` and can also be started from
+**Actions → Build and publish APK → Run workflow**.
+
+Push runs build the debug APK with the versions committed in
+`app/build.gradle.kts`, verify the version, signing certificate, zip alignment,
+and the arm64-only ABI set, upload the APK and its checksum as a workflow
+artifact, and then refresh a rolling pre-release tagged `debug`. Each push
+replaces the previous APK, so this URL always serves the newest build of the
+default branch:
+
+```
+https://github.com/soph13-d0t/w4ndmr/releases/download/debug/w4ndmr-debug-arm64-v8a.apk
+```
+
+Manual runs take the following inputs and create a versioned release instead:
 
 Inputs:
 
@@ -265,8 +279,9 @@ Inputs:
 - `prerelease` - mark the GitHub release as a pre-release.
 - `draft` - create the GitHub release as a draft.
 
-The workflow runs unit tests, builds the debug APK, uploads it as a workflow
-artifact, and creates a GitHub release with the APK and its SHA-256 checksum.
+Both triggers run unit tests and lint before building, upload the APK as a
+workflow artifact, and publish the APK with its SHA-256 checksum. A manual run
+with an empty `tag` only uploads the artifact and skips the release.
 
 The same version override can be used locally:
 

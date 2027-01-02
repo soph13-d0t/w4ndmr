@@ -16,6 +16,14 @@
 - Drop finished rows from the download list while keeping the published file,
   and prune finished rows older than a retention window (0-365 days) on start.
 
+### CI
+
+- Run the debug APK build and publish workflow on every push to `main` or
+  `master`, not only on manual dispatch. Push builds use the versions committed
+  in `app/build.gradle.kts`, upload the APK as a workflow artifact, and refresh
+  a rolling `debug` pre-release; manual runs still pin a version and create a
+  versioned release.
+
 ### Notifications
 
 - Suppress running and queued progress rows while the screen is off, keep

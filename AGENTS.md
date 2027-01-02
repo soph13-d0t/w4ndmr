@@ -6,7 +6,10 @@
 - `local.properties` is git-ignored; set `sdk.dir` or export `ANDROID_HOME`.
 - Debug build: `./gradlew assembleDebug`
 - Tests and lint: `./gradlew testDebugUnitTest lintDebug`
-- CI runs tests, lint, and `assembleRelease`; release workflows are manual-only.
+- CI runs tests, lint, and `assembleRelease`.
+- `.github/workflows/publish-apk.yml` builds the debug APK on every push to
+  `main`/`master` and refreshes a rolling `debug` pre-release; manual runs
+  (`workflow_dispatch`) pin the version and cut a versioned release instead.
 - Release build (R8): `./gradlew assembleRelease`
 - APK: `app/build/outputs/apk/debug/app-debug.apk`
 - The app is arm64-v8a only (`abiFilters` in `app/build.gradle.kts`). Verify
